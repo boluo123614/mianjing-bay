@@ -1,0 +1,9 @@
+# Modified for InterviewPrepBay: deployment credentials use environment variables.
+rabbitmq:
+  host: ${PAICODING_RABBITMQ_HOST:127.0.0.1}
+  port: 5672
+  username: ${PAICODING_RABBITMQ_USERNAME:}
+  passport: ${PAICODING_RABBITMQ_PASSWORD:}
+  virtualhost: /
+  switch_flag: false
+  pool_size: 10

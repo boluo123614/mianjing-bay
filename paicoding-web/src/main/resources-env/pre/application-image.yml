@@ -1,0 +1,13 @@
+# Modified for InterviewPrepBay: deployment credentials use environment variables.
+image:
+  abs-tmp-path: /home/work/storage
+  web-img-path: forum/imge/
+  tmp-upload-path: /tmp/forum/
+  oss:
+    type: local
+    endpoint:
+    prefix: paicoding/
+    ak: ${PAICODING_OSS_AK:}
+    sk: ${PAICODING_OSS_SK:}
+    bucket: ${PAICODING_OSS_BUCKET:}
+    host: ${PAICODING_OSS_HOST:}

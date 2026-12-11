@@ -1,0 +1,6 @@
+# Modified for InterviewPrepBay: deployment credentials use environment variables.
+spring:
+  datasource:
+    url: jdbc:mysql://${PAICODING_DB_ADDRESS:127.0.0.1:3306}/${database.name}?useUnicode=true&allowPublicKeyRetrieval=true&autoReconnect=true&characterEncoding=UTF-8&useSSL=false&serverTimezone=Asia/Shanghai
+    username: ${PAICODING_DB_USERNAME:}
+    password: ${PAICODING_DB_PASSWORD:}
