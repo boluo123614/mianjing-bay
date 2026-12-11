@@ -118,14 +118,14 @@ if [ ! -s "${CLASSPATH_FILE}" ]; then
 fi
 MODULE_CLASSPATH="mianjing-bay-web/target/classes:mianjing-bay-ui/target/classes:mianjing-bay-service/target/classes:mianjing-bay-core/target/classes:mianjing-bay-api/target/classes"
 DEPENDENCY_CLASSPATH="$(tr ':' '\n' <"${CLASSPATH_FILE}" \
-  | rg -v '/com/github/paicoding/forum/paicoding-(ui|api|core|service|web)/' \
+  | rg -v '/mianjingbay/forum/mianjing-bay-(ui|api|core|service|web)/' \
   | paste -sd ':' -)"
 RUNTIME_CLASSPATH="${MODULE_CLASSPATH}:${DEPENDENCY_CLASSPATH}"
 
 log "starting mianjing-bay-web on ${BASE_URL}"
 log "backend log: ${APP_LOG}"
 "${JAVA_HOME}/bin/java" -Dfile.encoding=UTF-8 -cp "${RUNTIME_CLASSPATH}" \
-  com.github.paicoding.forum.web.QuickForumApplication \
+  mianjingbay.forum.web.MianjingBayApplication \
   --server.port="${PORT}" >"${APP_LOG}" 2>&1 &
 APP_PID="$!"
 

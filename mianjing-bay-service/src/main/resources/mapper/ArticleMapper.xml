@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
-<mapper namespace="com.github.paicoding.forum.service.article.repository.mapper.ArticleMapper">
+<mapper namespace="mianjingbay.forum.service.article.repository.mapper.ArticleMapper">
 
     <sql id="limit">
         <if test="pageParam != null">
@@ -8,33 +8,33 @@
         </if>
     </sql>
 
-    <select id="listArticlesOrderById" resultType="com.github.paicoding.forum.api.model.vo.article.dto.SimpleArticleDTO">
+    <select id="listArticlesOrderById" resultType="mianjingbay.forum.api.model.vo.article.dto.SimpleArticleDTO">
         select id, user_id as authorId, title, update_time as createTime from article
         where id > #{lastId}
-        and status =${@com.github.paicoding.forum.api.model.enums.PushStatusEnum@ONLINE.code}
-        and deleted = ${@com.github.paicoding.forum.api.model.enums.YesOrNoEnum@NO.code}
+        and status =${@mianjingbay.forum.api.model.enums.PushStatusEnum@ONLINE.code}
+        and deleted = ${@mianjingbay.forum.api.model.enums.YesOrNoEnum@NO.code}
         order by id asc limit #{size}
     </select>
 
     <select id="listArticlesByReadCounts"
-            resultType="com.github.paicoding.forum.api.model.vo.article.dto.SimpleArticleDTO">
+            resultType="mianjingbay.forum.api.model.vo.article.dto.SimpleArticleDTO">
         select rc.document_id as id, a.user_id as authorId, a.title as title, a.create_time as createTime,
         a.url_slug as urlSlug
         from read_count as rc left join article as a on rc.document_id = a.id
-        where rc.document_type = ${@com.github.paicoding.forum.api.model.enums.DocumentTypeEnum@ARTICLE.code}
-        and a.status = ${@com.github.paicoding.forum.api.model.enums.PushStatusEnum@ONLINE.code}
-        and a.deleted = ${@com.github.paicoding.forum.api.model.enums.YesOrNoEnum@NO.code} order by rc.cnt desc
+        where rc.document_type = ${@mianjingbay.forum.api.model.enums.DocumentTypeEnum@ARTICLE.code}
+        and a.status = ${@mianjingbay.forum.api.model.enums.PushStatusEnum@ONLINE.code}
+        and a.deleted = ${@mianjingbay.forum.api.model.enums.YesOrNoEnum@NO.code} order by rc.cnt desc
         <include refid="limit"/>
     </select>
 
     <select id="listArticleByCategoryAndTags"
-            resultType="com.github.paicoding.forum.service.article.repository.entity.ReadCountDO">
+            resultType="mianjingbay.forum.service.article.repository.entity.ReadCountDO">
         select DISTINCT(a.id) as documentId, rc.cnt as cnt from article a
         left join article_tag as t on a.id = t.article_id
         left join read_count rc on rc.document_id  = a.id
-        where rc.document_type = ${@com.github.paicoding.forum.api.model.enums.DocumentTypeEnum@ARTICLE.code}
-        and a.status = ${@com.github.paicoding.forum.api.model.enums.PushStatusEnum@ONLINE.code}
-        and a.deleted = ${@com.github.paicoding.forum.api.model.enums.YesOrNoEnum@NO.code}
+        where rc.document_type = ${@mianjingbay.forum.api.model.enums.DocumentTypeEnum@ARTICLE.code}
+        and a.status = ${@mianjingbay.forum.api.model.enums.PushStatusEnum@ONLINE.code}
+        and a.deleted = ${@mianjingbay.forum.api.model.enums.YesOrNoEnum@NO.code}
         <if test="categoryId != null">
             and a.category_id = #{categoryId}
         </if>
@@ -49,29 +49,29 @@
     </select>
 
     <select id="listArticlesByUserIdOrderByReadCounts"
-            resultType="com.github.paicoding.forum.api.model.vo.article.dto.SimpleArticleDTO">
+            resultType="mianjingbay.forum.api.model.vo.article.dto.SimpleArticleDTO">
         select rc.document_id as id, a.user_id as authorId, a.title as title, a.create_time as createTime,
         a.url_slug as urlSlug
         from read_count as rc left join article as a on rc.document_id = a.id
-        where rc.document_type = ${@com.github.paicoding.forum.api.model.enums.DocumentTypeEnum@ARTICLE.code}
-        and a.status = ${@com.github.paicoding.forum.api.model.enums.PushStatusEnum@ONLINE.code}
-        and a.deleted = ${@com.github.paicoding.forum.api.model.enums.YesOrNoEnum@NO.code} and a.user_id = #{userId} order
+        where rc.document_type = ${@mianjingbay.forum.api.model.enums.DocumentTypeEnum@ARTICLE.code}
+        and a.status = ${@mianjingbay.forum.api.model.enums.PushStatusEnum@ONLINE.code}
+        and a.deleted = ${@mianjingbay.forum.api.model.enums.YesOrNoEnum@NO.code} and a.user_id = #{userId} order
         by rc.cnt desc
         <include refid="limit"/>
     </select>
 
     <select id="listYearArticleByUserId"
-            resultType="com.github.paicoding.forum.api.model.vo.article.dto.YearArticleDTO">
+            resultType="mianjingbay.forum.api.model.vo.article.dto.YearArticleDTO">
         select DATE_FORMAT(create_time, "%Y") as year, count(*) as articleCount
         from article
         where user_id = #{userId}
-          and status = ${@com.github.paicoding.forum.api.model.enums.PushStatusEnum@ONLINE.code}
-          and deleted = ${@com.github.paicoding.forum.api.model.enums.YesOrNoEnum@NO.code}
+          and status = ${@mianjingbay.forum.api.model.enums.PushStatusEnum@ONLINE.code}
+          and deleted = ${@mianjingbay.forum.api.model.enums.YesOrNoEnum@NO.code}
         group by year
     </select>
 
     <sql id="articlesByParams">
-        where a.deleted = ${@com.github.paicoding.forum.api.model.enums.YesOrNoEnum@NO.code}
+        where a.deleted = ${@mianjingbay.forum.api.model.enums.YesOrNoEnum@NO.code}
         <if test="searchParams.title != null and searchParams.title != ''">
             and a.title like concat('%', #{searchParams.title}, '%')
         </if>
@@ -99,7 +99,7 @@
     </sql>
 
     <select id="listArticlesByParams"
-            resultType="com.github.paicoding.forum.api.model.vo.article.dto.ArticleAdminDTO">
+            resultType="mianjingbay.forum.api.model.vo.article.dto.ArticleAdminDTO">
         select a.id as article_id, a.title, a.short_title, a.url_slug, a.offical_stat,
                a.topping_stat, a.status, a.cream_stat, a.picture as cover,
                a.update_time,
@@ -117,15 +117,15 @@
     </select>
 
     <select id="listAdminArticlesByIds"
-            resultType="com.github.paicoding.forum.api.model.vo.article.dto.ArticleAdminDTO">
+            resultType="mianjingbay.forum.api.model.vo.article.dto.ArticleAdminDTO">
         select a.id as article_id, a.title, a.short_title, a.url_slug, a.offical_stat,
                a.topping_stat, a.status, a.cream_stat, a.picture as cover,
                a.update_time,
                u.user_id as author, u.user_name as author_name, u.photo as author_avatar
         from article a
         left join user_info u on a.user_id = u.user_id
-        where a.deleted = ${@com.github.paicoding.forum.api.model.enums.YesOrNoEnum@NO.code}
-          and a.status = ${@com.github.paicoding.forum.api.model.enums.PushStatusEnum@ONLINE.code}
+        where a.deleted = ${@mianjingbay.forum.api.model.enums.YesOrNoEnum@NO.code}
+          and a.status = ${@mianjingbay.forum.api.model.enums.PushStatusEnum@ONLINE.code}
           and a.id in
         <foreach collection="articleIds" item="articleId" open="(" close=")" separator=",">
             #{articleId}
@@ -155,10 +155,10 @@
             inner join (
                 select article_id, max(version) as version
                 from article_detail
-                where deleted = ${@com.github.paicoding.forum.api.model.enums.YesOrNoEnum@NO.code}
+                where deleted = ${@mianjingbay.forum.api.model.enums.YesOrNoEnum@NO.code}
                 group by article_id
             ) latest on latest.article_id = d.article_id and latest.version = d.version
-            where d.deleted = ${@com.github.paicoding.forum.api.model.enums.YesOrNoEnum@NO.code}
+            where d.deleted = ${@mianjingbay.forum.api.model.enums.YesOrNoEnum@NO.code}
         ) ad on ad.article_id = a.id
         left join (
             select article_id, group_concat(column_id) as column_ids
@@ -168,17 +168,17 @@
     </sql>
 
     <select id="queryArticleSearchDocument"
-            resultType="com.github.paicoding.forum.service.article.repository.entity.ArticleSearchDocumentDTO">
+            resultType="mianjingbay.forum.service.article.repository.entity.ArticleSearchDocumentDTO">
         <include refid="articleSearchDocumentSelect"/>
         where a.id = #{articleId}
     </select>
 
     <select id="listArticleSearchDocumentsByKeyword"
-            resultType="com.github.paicoding.forum.service.article.repository.entity.ArticleSearchDocumentDTO">
+            resultType="mianjingbay.forum.service.article.repository.entity.ArticleSearchDocumentDTO">
         <include refid="articleSearchDocumentSelect"/>
-        where a.deleted = ${@com.github.paicoding.forum.api.model.enums.YesOrNoEnum@NO.code}
+        where a.deleted = ${@mianjingbay.forum.api.model.enums.YesOrNoEnum@NO.code}
           <if test="onlineOnly != null and onlineOnly">
-              and a.status = ${@com.github.paicoding.forum.api.model.enums.PushStatusEnum@ONLINE.code}
+              and a.status = ${@mianjingbay.forum.api.model.enums.PushStatusEnum@ONLINE.code}
           </if>
           and (
               a.title like concat('%', #{keyword}, '%')

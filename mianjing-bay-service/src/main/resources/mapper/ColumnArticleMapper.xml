@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
-<mapper namespace="com.github.paicoding.forum.service.article.repository.mapper.ColumnArticleMapper">
+<mapper namespace="mianjingbay.forum.service.article.repository.mapper.ColumnArticleMapper">
 
     <sql id="limit">
         <if test="pageParam != null">
@@ -8,7 +8,7 @@
         </if>
     </sql>
 
-    <select id="listColumnArticles" resultType="com.github.paicoding.forum.api.model.vo.article.dto.SimpleArticleDTO">
+    <select id="listColumnArticles" resultType="mianjingbay.forum.api.model.vo.article.dto.SimpleArticleDTO">
         select
             ca.article_id as id,
             a.user_id as authorId,
@@ -21,18 +21,18 @@
         from
             column_article ca left join article a on ca.article_id = a.id
             left join column_info ci on ca.column_id = ci.id
-            left join column_article_group g on ca.group_id = g.id and g.deleted = ${@com.github.paicoding.forum.api.model.enums.YesOrNoEnum@NO.code}
+            left join column_article_group g on ca.group_id = g.id and g.deleted = ${@mianjingbay.forum.api.model.enums.YesOrNoEnum@NO.code}
         where
             ca.column_id = #{columnId}
         order by
             g.`section` asc, ca.`section` asc
     </select>
 
-    <select id="getColumnArticle" resultType="com.github.paicoding.forum.service.article.repository.entity.ColumnArticleDO">
+    <select id="getColumnArticle" resultType="mianjingbay.forum.service.article.repository.entity.ColumnArticleDO">
         select article_id, `read_type`, preview_percent from column_article where column_id = #{columnId} and `section` = #{section} limit 1
     </select>
 
-    <select id="getColumnArticleByArticleSlug" resultType="com.github.paicoding.forum.service.article.repository.entity.ColumnArticleDO">
+    <select id="getColumnArticleByArticleSlug" resultType="mianjingbay.forum.service.article.repository.entity.ColumnArticleDO">
         select ca.*
         from column_article ca
             left join article a on ca.article_id = a.id
@@ -58,7 +58,7 @@
     </select>
 
     <select id="listColumnArticlesByColumnIdArticleName"
-            resultType="com.github.paicoding.forum.api.model.vo.article.dto.ColumnArticleDTO">
+            resultType="mianjingbay.forum.api.model.vo.article.dto.ColumnArticleDTO">
         select c.id, c.article_id, a.title, a.url_slug as urlSlug, c.read_type as readType, c.preview_percent as previewPercent, a.short_title, c.column_id,
                col.column_name as `column`, col.cover as column_cover,
                c.`section` as sort, c.create_time, g.id as groupId, g.title as groupName
@@ -66,7 +66,7 @@
             left join article as a on c.article_id = a.id
             left join column_info as col on c.column_id = col.id
             left join column_article_group as g on g.id = c.group_id
-        where a.deleted = ${@com.github.paicoding.forum.api.model.enums.YesOrNoEnum@NO.code}
+        where a.deleted = ${@mianjingbay.forum.api.model.enums.YesOrNoEnum@NO.code}
             <if test="columnId != null and columnId != -1">
                 and c.column_id = #{columnId}
             </if>
@@ -82,7 +82,7 @@
         from column_article as c
             left join article as a on c.article_id = a.id
             left join column_info as col on c.column_id = col.id
-        where a.deleted = ${@com.github.paicoding.forum.api.model.enums.YesOrNoEnum@NO.code}
+        where a.deleted = ${@mianjingbay.forum.api.model.enums.YesOrNoEnum@NO.code}
             <if test="columnId != null and columnId != -1">
                 and c.column_id = #{columnId}
             </if>

@@ -122,7 +122,7 @@
                             </label>
                             <div class="form-control form-control-lg rounded-pill" style="border: 2px solid var(--pai-border-color-1); background-color: var(--pai-bg-light-2);" readonly>
                                 <span id="starValidity"
-                                      th:text="${global.user != null && global.user.expireTime != null ? T(com.github.paicoding.forum.core.util.DateUtil).time2day(global.user.expireTime): ''}"></span>
+                                      th:text="${global.user != null && global.user.expireTime != null ? T(mianjingbay.forum.core.util.DateUtil).time2day(global.user.expireTime): ''}"></span>
                             </div>
                         </div>
                     </div>

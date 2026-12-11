@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
-<mapper namespace="com.github.paicoding.forum.service.user.repository.mapper.UserLoginAuditMapper">
+<mapper namespace="mianjingbay.forum.service.user.repository.mapper.UserLoginAuditMapper">
 
     <sql id="shareRiskAggSql">
         select
@@ -38,7 +38,7 @@
         group by a.user_id, a.login_name
     </sql>
 
-    <select id="listUserShareRisk" resultType="com.github.paicoding.forum.api.model.vo.user.dto.UserShareRiskDTO">
+    <select id="listUserShareRisk" resultType="mianjingbay.forum.api.model.vo.user.dto.UserShareRiskDTO">
         select *
         from (
             <include refid="shareRiskAggSql"/>
@@ -85,7 +85,7 @@
         ) c
     </select>
 
-    <select id="listHighRiskUsers" resultType="com.github.paicoding.forum.api.model.vo.user.dto.UserShareRiskDTO">
+    <select id="listHighRiskUsers" resultType="mianjingbay.forum.api.model.vo.user.dto.UserShareRiskDTO">
         select
             a.user_id as userId,
             max(a.login_name) as loginName,
@@ -113,7 +113,7 @@
            and ipCount &gt;= 2
     </select>
 
-    <select id="getUserShareRisk" resultType="com.github.paicoding.forum.api.model.vo.user.dto.UserShareRiskDTO">
+    <select id="getUserShareRisk" resultType="mianjingbay.forum.api.model.vo.user.dto.UserShareRiskDTO">
         select
             a.user_id as userId,
             max(a.login_name) as loginName,
@@ -134,7 +134,7 @@
         group by a.user_id
     </select>
 
-    <select id="getUserShareRiskAfter" resultType="com.github.paicoding.forum.api.model.vo.user.dto.UserShareRiskDTO">
+    <select id="getUserShareRiskAfter" resultType="mianjingbay.forum.api.model.vo.user.dto.UserShareRiskDTO">
         select
             a.user_id as userId,
             max(a.login_name) as loginName,

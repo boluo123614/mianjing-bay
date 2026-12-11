@@ -89,7 +89,7 @@
                                 disabled
                         />
                         <span class="form-label" style="margin-left: 1em" th:if="${vo.userHome != null && vo.userHome.starNumber != null && vo.userHome.starNumber != ''}">有效期：</span>
-                        <span th:if="${vo.userHome != null && vo.userHome.starNumber != null && vo.userHome.starNumber != ''}" id="starValidity" th:text="${vo.userHome != null && vo.userHome.expireTime != null ? T(com.github.paicoding.forum.core.util.DateUtil).time2day(vo.userHome.expireTime): ''}">
+                        <span th:if="${vo.userHome != null && vo.userHome.starNumber != null && vo.userHome.starNumber != ''}" id="starValidity" th:text="${vo.userHome != null && vo.userHome.expireTime != null ? T(mianjingbay.forum.core.util.DateUtil).time2day(vo.userHome.expireTime): ''}">
                         </span>
                         <a
                                 href="/zsxq/bind"

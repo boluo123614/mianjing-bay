@@ -92,4 +92,4 @@ doubao:
 
 logging:
   level:
-    com.github.paicoding.forum.service.chatai.service.impl.deepseek.DeepSeekChatServiceImpl: DEBUG # 本地启动时，开启debug日志
+    mianjingbay.forum.service.chatai.service.impl.deepseek.DeepSeekChatServiceImpl: DEBUG # 本地启动时，开启debug日志

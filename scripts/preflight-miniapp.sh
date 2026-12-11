@@ -131,8 +131,8 @@ if [ "${RUN_JAVA_TESTS}" = "true" ]; then
   "${JAVA_HOME}/bin/javap" \
     -classpath "mianjing-bay-web/target/classes:mianjing-bay-service/target/classes:mianjing-bay-api/target/classes" \
     -s -p \
-    com.github.paicoding.forum.web.front.miniprogram.rest.WxMiniProgramRestController \
-    com.github.paicoding.forum.web.front.miniprogram.service.WxMiniProgramAuthService \
+    mianjingbay.forum.web.front.miniprogram.rest.WxMiniProgramRestController \
+    mianjingbay.forum.web.front.miniprogram.service.WxMiniProgramAuthService \
     >"${descriptor_report}"
   if rg 'L(ArticleReadService|CategoryService|UserFootService|UserService|SessionDeviceMeta);' "${descriptor_report}"; then
     printf '[miniapp-preflight] bad short Java descriptor detected\n' >&2

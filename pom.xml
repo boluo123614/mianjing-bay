@@ -16,7 +16,7 @@
         <version>2.7.1</version>
         <relativePath/> <!-- lookup parent from repository -->
     </parent>
-    <groupId>com.github.paicoding.forum</groupId>
+    <groupId>mianjingbay.forum</groupId>
     <artifactId>mianjing-bay</artifactId>
     <version>0.0.1-SNAPSHOT</version>
     <name>mianjing-bay</name>
@@ -50,25 +50,25 @@
     <dependencyManagement>
         <dependencies>
             <dependency>
-                <groupId>com.github.paicoding.forum</groupId>
+                <groupId>mianjingbay.forum</groupId>
                 <artifactId>mianjing-bay-api</artifactId>
                 <version>0.0.1-SNAPSHOT</version>
             </dependency>
 
             <dependency>
-                <groupId>com.github.paicoding.forum</groupId>
+                <groupId>mianjingbay.forum</groupId>
                 <artifactId>mianjing-bay-ui</artifactId>
                 <version>0.0.1-SNAPSHOT</version>
             </dependency>
 
             <dependency>
-                <groupId>com.github.paicoding.forum</groupId>
+                <groupId>mianjingbay.forum</groupId>
                 <artifactId>mianjing-bay-service</artifactId>
                 <version>0.0.1-SNAPSHOT</version>
             </dependency>
 
             <dependency>
-                <groupId>com.github.paicoding.forum</groupId>
+                <groupId>mianjingbay.forum</groupId>
                 <artifactId>mianjing-bay-core</artifactId>
                 <version>0.0.1-SNAPSHOT</version>
             </dependency>

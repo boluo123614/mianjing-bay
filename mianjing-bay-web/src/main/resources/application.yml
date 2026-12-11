@@ -21,7 +21,7 @@ spring:
     restart:
       enabled: true
   application:
-    name: paicoding
+    name: mianjing-bay
   #  Spring Boot 2.4为了提升对Kubernetes的支持 将 spring.profiles 作废了
   #  profiles:
   #    active: dal,web,config,image
@@ -119,16 +119,16 @@ knife4j:
         group-name: 后台接口分组
         api-rule: package
         api-rule-resources:
-          - com.github.paicoding.forum.web.admin
+          - mianjingbay.forum.web.admin
       front:
         group-name: 前台接口分组
         api-rule: package
         api-rule-resources:
-          - com.github.paicoding.forum.web.front
+          - mianjingbay.forum.web.front
 
 logging:
   level:
-    com.github.paicoding.forum.service.rank.service.impl.*: debug # 指定具体包下的日志输出级别
+    mianjingbay.forum.service.rank.service.impl.*: debug # 指定具体包下的日志输出级别
     org:
       springframework:
         web:

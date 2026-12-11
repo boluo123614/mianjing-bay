@@ -16,14 +16,14 @@ if ! rg -q -- '-Pdev -pl mianjing-bay-web -am -DskipTests' "${SCRIPT}"; then
 fi
 
 if ! rg -q 'dependency:build-classpath' "${SCRIPT}" \
-  || ! rg -q 'com.github.paicoding.forum.web.QuickForumApplication' "${SCRIPT}" \
+  || ! rg -q 'mianjingbay.forum.web.MianjingBayApplication' "${SCRIPT}" \
   || ! rg -q 'MODULE_CLASSPATH=' "${SCRIPT}"; then
-  printf 'miniapp local e2e test: script must launch QuickForumApplication with module runtime classpath\n' >&2
+  printf 'miniapp local e2e test: script must launch MianjingBayApplication with module runtime classpath\n' >&2
   exit 1
 fi
 
-if ! rg -q 'paicoding-\(ui\|api\|core\|service\|web\)' "${SCRIPT}"; then
-  printf 'miniapp local e2e test: script must filter local paicoding module jars from dependency classpath\n' >&2
+if ! rg -q 'mianjing-bay-\(ui\|api\|core\|service\|web\)' "${SCRIPT}"; then
+  printf 'miniapp local e2e test: script must filter local mianjing-bay module jars from dependency classpath\n' >&2
   exit 1
 fi
 
