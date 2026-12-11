@@ -7,10 +7,11 @@
     <div class="notice-content">
       <div class="home-right-item-title absolute">
         <h5 class="com-2-panel-title"
-            th:text="${side.title}">星球推荐</h5>
+            th:text="${side.title}">站点公告</h5>
       </div>
       <div class="home-right-item-post-list com-2-panel-bd">
-        <ul class="com-2-side-activities">
+        <p th:if="${#lists.isEmpty(side.items)}" th:text="${global.siteInfo.welcomeInfo}">欢迎来到面经湾</p>
+        <ul th:unless="${#lists.isEmpty(side.items)}" class="com-2-side-activities">
           <li th:each="item : ${side.items}">
             <a th:href="${item.url}"
                class="home-right-item-post-item com-media com-2-side-activity">
@@ -48,20 +49,6 @@
             </a>
           </li>
         </ul>
-        <header class="com-2-panel-subhd">
-          <h3 class="com-2-panel-subtitle">星球海报</h3>
-        </header>
-        <div class="com-event-panel com-event-panel-l theme2 without-margin">
-          <div class="com-event-panel-inner">
-            <div class="com-event-panel-object">
-              <a th:href="${global.siteInfo.zsxqUrl}">
-                <img class="com-event-panel-img"
-                     alt="星球名称"
-                     src="https://cdn.tobebetterjavaer.com/paicoding/main/paicoding-zsxq.jpg"
-                     th:src="${global.siteInfo.zsxqImgUrl}"></a>
-            </div>
-          </div>
-        </div>
       </div>
     </div>
   </section>

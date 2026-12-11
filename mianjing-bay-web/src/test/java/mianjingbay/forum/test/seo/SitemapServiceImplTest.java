@@ -19,7 +19,7 @@ public class SitemapServiceImplTest {
 
         assertTrue(robots.contains("Disallow: /*/api/"));
         assertTrue(robots.contains("Disallow: /search/api/"));
-        assertTrue(robots.contains("Disallow: /user/home"));
+        assertTrue(robots.contains("Disallow: /user/\n"));
         assertTrue(robots.contains("Disallow: /wx/"));
         assertTrue(robots.contains("Sitemap: https://paicoding.com/sitemap.xml"));
     }

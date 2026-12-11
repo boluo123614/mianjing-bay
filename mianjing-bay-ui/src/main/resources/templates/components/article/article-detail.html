@@ -18,7 +18,7 @@
   </h1>
   <div>
     <div class="detail-content-title-other-wrap relative" th:if="${author != null}">
-      <img th:src="${author.photo}" class="detail-content-title-other-img" width="22" height="22" />
+      <img th:src="${global.siteInfo.displayAvatar(author.photo)}" class="detail-content-title-other-img" width="22" height="22" />
       <a
               th:href="${'/user/' + author.userId}"
               th:text="${author.userName}"
@@ -183,7 +183,7 @@
       <div class="star-access-card">
         <div class="star-access-card__banner-row">
           <a href="#" class="star-access-card__banner underline" data-target="#registerModal" data-toggle="modal">
-            以下内容需要加入二哥编程星球解锁，即刻绑定星球编号解锁🔐
+            以下内容仅限已有会员阅读。绑定星球编号后可查看。
           </a>
 
         </div>
@@ -193,26 +193,6 @@
             <a href="/login/zsxq" class="c-btn c-btn-hole star-access-card__banner-action">
               已加入星球，可直接知识星球授权登录
             </a>
-            <div class="star-access-card__summary">
-              二哥编程星球目前包含：<br>
-              <a class="underline" href="https://javabetter.cn/zhishixingqiu/paiflow.html">企业级Agent工作流编排项目PaiFlow</a><br>
-              <a class="underline" href="https://javabetter.cn/zhishixingqiu/paiaagent.html">Vibe Coding版本的PaiAgent</a><br>
-              <a class="underline" href="https://javabetter.cn/zhishixingqiu/paizhongqing.html">派聪明RAG AI知识库Java版本+Go版本</a><br>
-              <a class="underline" href="https://javabetter.cn/zhishixingqiu/pmhub.html">微服务 PmHub</a>、<a class="underline" href="https://javabetter.cn/zhishixingqiu/technology.html" target="_blank">技术派</a>、MYDB<br>
-              求职派JobClaw（OpenClaw/Hermes架构<br>
-              PaiCLI（类似Claude Code的Agent<br>
-              派简历（代码已完成）<br>
-              等实战项目。
-            </div>
-            <div class="star-access-card__steps">
-              <p><strong>1.</strong> 微信扫右侧的优惠券加入知识星球</p>
-              <p><strong>2.</strong> 解锁星球的实战项目教程和源码：
-                <a class="underline" href="https://paicoding.com/ai-agent-projects-guide" target="_blank">项目源码+教程获取</a></p>
-            </div>
-
-          </div>
-          <div class="star-access-card__qrcode join-star">
-            <img src="https://cdn.tobebetterjavaer.com/paicoding/image-22f38916e1fc4b33b05f70493f317fd6.png" alt="二哥的星球">
           </div>
         </div>
       </div>
@@ -279,7 +259,7 @@
             <div class="approval-box" id="praiseUsers">
               <a class="g-user-popover approval-img" th:href="'/user/' + ${item.userId}"
                  th:each="item: ${payUsers}">
-                <img th:src="${item.avatar}" style="width: 120px;padding: 10px" width="120" height="120">
+                <img th:src="${global.siteInfo.displayAvatar(item.avatar)}" style="width: 120px;padding: 10px" width="120" height="120">
               </a>
               <span th:if="${payUsers == null || payUsers.size() == 0}"> 暂无打赏用户哦，快来做第一个慧眼识珠的人吧~ </span>
             </div>

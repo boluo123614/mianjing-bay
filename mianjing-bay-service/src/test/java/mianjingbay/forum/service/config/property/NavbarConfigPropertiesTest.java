@@ -7,18 +7,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class NavbarConfigPropertiesTest {
     @Test
-    void shouldPreserveLegacyEntriesAndAppendPaiResumeBeforeFirstAdminSave() {
+    void shouldKeepConfiguredNameForSiteChat() {
         NavbarConfigProperties properties = new NavbarConfigProperties();
-        properties.setPaiSmartName("派聪明");
-        properties.setPaiSmartUrl("https://smart.example.com/");
-        properties.setPaiChatName("派聊聊");
+        properties.setPaiChatName("本站问答");
 
         NavbarConfigDTO config = properties.resolve();
 
-        assertThat(config.getItems()).extracting("name")
-                .containsExactly("派聪明", "派聊聊", "派简历");
-        assertThat(config.getItems().get(0).getUrl()).isEqualTo("https://smart.example.com/");
-        assertThat(config.getItems().get(2).getUrl()).isEqualTo("https://resume.paicoding.com/");
+        assertThat(config.getItems()).extracting("name").containsExactly("本站问答");
+        assertThat(config.getItems()).extracting("url").containsExactly("/chat");
     }
 
     @Test
@@ -38,6 +34,6 @@ class NavbarConfigPropertiesTest {
         properties.setNavbarItemsConfig("not-json");
 
         assertThat(properties.resolve().getItems()).extracting("name")
-                .containsExactly("派聪明", "派聊聊", "派简历");
+                .containsExactly("AI 聊天");
     }
 }

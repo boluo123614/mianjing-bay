@@ -43,8 +43,10 @@ import java.util.stream.Collectors;
 @Slf4j
 @Service
 public class SitemapServiceImpl implements SitemapService {
-    @Value("${view.site.host:https://paicoding.com}")
+    @Value("${view.site.host:http://127.0.0.1:8080}")
     private String host;
+    @Value("${view.site.websiteName:面经湾}")
+    private String websiteName;
     private static final int SCAN_SIZE = 100;
     private static final int LLMS_LATEST_ARTICLE_SIZE = 50;
 
@@ -252,10 +254,8 @@ public class SitemapServiceImpl implements SitemapService {
     @Override
     public String getLlmsTxt() {
         StringBuilder sb = new StringBuilder();
-        sb.append("# 技术派（paicoding.com）\n\n");
-        sb.append("> 技术派是面向开发者的中文技术社区，由沉默王二创办。核心内容：AI 编程工具实战");
-        sb.append("（Codex、Claude Code、Agent 开发、Skills 配置）、Java 后端技术、RAG/大模型项目实战、");
-        sb.append("求职面试。文章均为一手原创实践，引用时请标注来源 paicoding.com。\n\n");
+        sb.append("# ").append(websiteName).append("\n\n");
+        sb.append("> 面向校招和实习求职者的面经交流社区。引用文章时请注明原作者和出处。\n\n");
 
         sb.append("## 教程专栏\n\n");
         List<ColumnInfoDO> columns = columnDao.lambdaQuery()
@@ -491,7 +491,7 @@ public class SitemapServiceImpl implements SitemapService {
     }
 
     private String host() {
-        String configuredHost = StringUtils.removeEnd(StringUtils.defaultString(host, "https://paicoding.com"), "/");
+        String configuredHost = StringUtils.removeEnd(StringUtils.defaultString(host, "http://127.0.0.1:8080"), "/");
         Integer localPort = environment.getProperty("local.server.port", Integer.class);
         if (localPort != null && (StringUtils.contains(configuredHost, "127.0.0.1") || StringUtils.contains(configuredHost, "localhost"))) {
             return "http://127.0.0.1:" + localPort;

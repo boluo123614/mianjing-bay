@@ -3,15 +3,12 @@
   <footer th:fragment="footer" class="footer-wrap">
     <div class="foot">
       <div>
-        <a class="text-reset" href="https://beian.miit.gov.cn" target="_blank">
-          <span th:text="${global.siteInfo.websiteRecord}">鄂ICP备18017282号</span>
-        </a>
-        <a class="text-reset"
-          href="https://paicoding.com"
-          th:text="'© 2022-' + ${#dates.format(#dates.createNow(), 'yyyy')} + ' 技术派 '"
-          target="_blank">
-          © 2016-2023 技术派
-        </a>
+        <a th:if="${!#strings.isEmpty(global.siteInfo.websiteRecord)}" class="text-reset"
+           href="https://beian.miit.gov.cn" target="_blank" rel="noopener noreferrer"
+           th:text="${global.siteInfo.websiteRecord}"></a>
+        <a class="text-reset" th:href="@{/}" th:text="${global.siteInfo.websiteName}">面经湾</a>
+        <a class="text-reset" href="https://github.com/itwanger/paicoding" target="_blank"
+           rel="noopener noreferrer">基于开源项目技术派</a>
       </div>
       <div class="stats-container">
         <div class="stats-row">

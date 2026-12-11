@@ -46,6 +46,7 @@ public class NavbarConfigServiceImpl implements NavbarConfigService {
         return getConfig().getItems().stream()
                 .filter(item -> !Boolean.FALSE.equals(item.getEnabled()))
                 .filter(this::isSafeToRender)
+                .filter(item -> !isUpstreamPromotion(item))
                 .collect(Collectors.toList());
     }
 
@@ -142,6 +143,15 @@ public class NavbarConfigServiceImpl implements NavbarConfigService {
         } catch (RuntimeException e) {
             return false;
         }
+    }
+
+    private boolean isUpstreamPromotion(NavbarItemDTO item) {
+        String url = item.getUrl();
+        if (url.startsWith("/")) {
+            return false;
+        }
+        String host = URI.create(url).getHost();
+        return "smart.paicoding.com".equalsIgnoreCase(host) || "resume.paicoding.com".equalsIgnoreCase(host);
     }
 
     private RuntimeException illegal(String message) {

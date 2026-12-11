@@ -33,12 +33,12 @@ public class SeoInjectServiceTest {
     }
 
     @Test
-    public void userHomeWithoutQueryStaysIndexable() {
+    public void userHomeWithoutQueryGetsNoindexFollow() {
         UserHomeVo vo = bindRequest("/user/123", null);
 
         newService().initUserSeo(vo);
 
-        assertEquals("all", robotsValue(vo));
+        assertEquals("noindex, follow", robotsValue(vo));
     }
 
     @Test
@@ -60,7 +60,7 @@ public class SeoInjectServiceTest {
     }
 
     @Test
-    public void columnHomeSeoUsesProjectCollectionKeywords() {
+    public void columnHomeSeoUsesSiteCollectionKeywords() {
         bindReqInfo("/column", null);
         ColumnDTO column = new ColumnDTO();
         column.setColumn("派聪明 RAG");
@@ -70,9 +70,9 @@ public class SeoInjectServiceTest {
         newService().initColumnHomeSeo(Collections.singletonList(column));
 
         Seo seo = ReqInfoContext.getReqInfo().getSeo();
-        assertEquals("AI 实战项目教程：派聪明 RAG、PaiFlow、PaiCLI、技术派", tagValue(seo, "title"));
-        assertTrue(tagValue(seo, "description").contains("派聪明 RAG"));
-        assertTrue(tagValue(seo, "keywords").contains("派聪明"));
+        assertEquals("教程专栏", tagValue(seo, "title"));
+        assertTrue(tagValue(seo, "description").contains("面经湾"));
+        assertTrue(tagValue(seo, "keywords").contains("教程专栏"));
         assertEquals("CollectionPage", seo.getJsonLd().get("@type"));
     }
 

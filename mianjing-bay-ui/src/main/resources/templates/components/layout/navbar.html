@@ -8,8 +8,8 @@
     <div class="nav-body">
       <div class="nav-logo-wrap-lg">
         <a class="navbar-logo-wrap" href="/">
-          <img class="logo" src="/img/logo.svg" th:src="${global.siteInfo.oss + '/img/logo.svg'}"/>
-          <img src="/img/icon.png" class="logo-lg" alt="" th:src="${global.siteInfo.oss + '/img/icon.png'}"/>
+          <img class="logo" src="/img/logo.svg" th:src="${global.siteInfo.oss + global.siteInfo.websiteLogoUrl}" th:alt="${global.siteInfo.websiteName}"/>
+          <img src="/img/icon.png" class="logo-lg" alt="" th:src="${global.siteInfo.oss + global.siteInfo.websiteFaviconIconUrl}"/>
         </a>
         <div class="dropdown nav-menu-lg">
           <div class="dropdown">
@@ -137,8 +137,8 @@
               <img
                       class="nav-login-img"
                       style="border-radius: 50%"
-                      th:src="${global.user.photo}"
-                      src="https://static.developers.pub/static/img/logo.b2ff606.jpeg"
+                      th:src="${global.siteInfo.displayAvatar(global.user.photo)}"
+                      src="/img/default-avatar.svg"
                       alt=""
                       loading="lazy"
               />
@@ -195,7 +195,7 @@
     <div class="modal-dialog modal-dialog-centered">
       <div class="modal-content">
         <div class="modal-header">
-          <h6 class="modal-title">登录技术派畅享更多权益</h6>
+          <h6 class="modal-title" th:text="${'登录' + global.siteInfo.websiteName}">登录面经湾</h6>
           <button
                   type="button"
                   class="close"
@@ -240,7 +240,9 @@
             <div class="tabpane-container">
               <div class="title" role="heading" aria-level="2">微信扫码/长按识别登录</div>
               <div class="first">
-                <img class="signin-qrcode" th:src="${global.siteInfo.contactMeWxQrCode}" id="loginQrImg"/>
+                <img class="signin-qrcode" id="loginQrImg" alt="微信登录二维码"
+                     th:src="${#strings.isEmpty(global.siteInfo.contactMeWxQrCode) ? null : global.siteInfo.contactMeWxQrCode}"
+                     th:hidden="${#strings.isEmpty(global.siteInfo.contactMeWxQrCode)}"/>
               </div>
 
               <div class="explain">
@@ -315,16 +317,14 @@
               <!-- 分为上下两部分，下面是其他登录比如说 GitHub、验证码 -->
               <div class="panel">
                 <div class="title" role="heading" aria-level="2">
-                  <a target="_blank"
-                     class="underline"
-                     href="https://paicoding.com/article/detail/358">戳我了解如何获取星球编号，新窗口打开</a>
+                  已有星球编号的用户可在此绑定
                 </div>
                 <form id="register-form">
                   <div class="form-group row">
                     <label  class="col-sm-3 col-form-label col-form-label-sm pr-0" for="starNumber">星球编号</label>
                     <div class="col-sm-9">
                       <input type="text"
-                           placeholder="戳上面的链接，一般5位"
+                           placeholder="请输入已有的星球编号"
                            class="form-control"
                            required
                            id="starNumber"
@@ -356,17 +356,6 @@
                 <a class="clickable" data-toggle="modal" data-target="#loginModal" data-dismiss="modal">
                   返回登录（PC端可知识星球授权直接登录）
                 </a>
-              </div>
-            </div>
-            <div class="tabpane-container">
-              <div class="title" role="heading" aria-level="2">添加二哥微信 qing_gee 加速审核</div>
-              <div class="first">
-                <img class="signin-qrcode" th:src="${global.siteInfo.contactMeStarQrCode}"/>
-              </div>
-
-              <div class="explain">
-                <bold>记得备注</bold>
-                <code>星球编号</code>
               </div>
             </div>
           </div>
@@ -608,7 +597,7 @@
           console.log("初始化验证码: ", newCode);
         } else if (text.startsWith("qr#")) {
           let qrImg = text.substring(3);
-          $("#loginQrImg").attr('src', qrImg);
+          $("#loginQrImg").attr('src', qrImg).prop('hidden', false);
         }
 
         if (newCode != null) {
@@ -709,7 +698,7 @@
         // 初始化移动端登录状态检查
         initMobileLoginCheck();
       } else {
-        $('#loginModal .modal-title').text('登录技术派畅享更多权益');
+        $('#loginModal .modal-title').text([[ ${'登录' + global.siteInfo.websiteName} ]]);
       }
 
     })

@@ -5,7 +5,7 @@
     <div class="follow-item">
         <div>
             <a th:href="'/user/' + ${follow.userId}">
-                <img th:src="${follow.avatar}"
+                <img th:src="${global.siteInfo.displayAvatar(follow.avatar)}"
                      width="66"
                      height="66"
                      alt=""

@@ -3,7 +3,7 @@
 
 <body>
 <div th:replace="components/layout/header :: head(~{::title}, ~{}, ~{})">
-    <title th:text="${global.siteInfo.websiteName}">技术派</title>
+    <title th:text="${global.siteInfo.websiteName}">面经湾</title>
 </div>
 
 <!-- 导航栏 -->
@@ -18,8 +18,9 @@
             </div>
             <div class="modal-body">
                 <div class="input-group">
-                    <img src="//cdn.paicoding.com/paicoding/a768cfc54f59d4a056f79d1c959dcae9.jpg" style="max-width: 400px;">
-                    <small>关注微信公众号，输入 “登录” or "login“ 关键词，将返回的验证码填在下面的输入框，点击登录即可</small>
+                    <img th:unless="${#strings.isEmpty(global.siteInfo.contactMeWxQrCode)}"
+                         th:src="${global.siteInfo.contactMeWxQrCode}" alt="微信登录二维码" style="max-width: 400px;">
+                    <small>在本站微信公众号发送「登录」，并在下方填写收到的验证码。</small>
                 </div>
                 <br/>
                 <div class="input-group">

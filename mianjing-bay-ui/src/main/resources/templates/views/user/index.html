@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
   <div th:replace="components/layout/header :: head(~{::title}, ~{}, ~{})">
-    <title th:text="${vo.userHome.userName + ' 的主页 - ' + global.siteInfo.websiteName}">技术派</title>
+    <title th:text="${vo.userHome.userName + ' 的主页 - ' + global.siteInfo.websiteName}">面经湾</title>
   </div>
 
   <link href="/css/views/user.css" th:href="${global.siteInfo.oss + '/css/views/user.css'}"  rel="stylesheet" />

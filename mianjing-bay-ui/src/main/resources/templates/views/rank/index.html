@@ -2,7 +2,7 @@
 <html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
 <div th:replace="components/layout/header :: head(~{::title}, ~{}, ~{})">
     <title th:text="${global.siteInfo.websiteName}">
-        排行榜 | 技术派
+        排行榜 | 面经湾
     </title>
 </div>
 
@@ -33,12 +33,12 @@
                                  th:text="${item.rank}">1
                             </div>
                             <div class="author-detail">
-                                <img th:src="${item.user.avatar}" alt="avatar" class="author-author-img">
+                                <img th:src="${global.siteInfo.displayAvatar(item.user.avatar)}" alt="avatar" class="author-author-img">
                                 <div class="author-info">
                                     <a th:href="'/user/' + ${item.user.userId}" target="_blank">
                                         <div class="username author-username"><span class="name"
                                                                                     style="max-width: 128px;"
-                                                                                    th:text="${item.user.name}">技术派</span>
+                                                                                    th:text="${item.user.name}">用户</span>
                                         </div>
                                         <div class="author-text"
                                              th:text="${!#strings.isEmpty(item.user.profile) ? item.user.profile: '这个人很懒，没有留下介绍~'} ">

@@ -2,7 +2,7 @@
 <html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
 <div th:replace="components/layout/header :: head(~{::title}, ~{}, ~{})">
     <title th:text="${global.siteInfo.paiChatName + ' | ' + global.siteInfo.websiteName}">
-        PaiChat | 技术派
+        AI 聊天 | 面经湾
     </title>
 </div>
 
@@ -35,9 +35,9 @@
                                    class="annotation"
                                    data-target="#registerModal"
                                    data-toggle="modal"
-                                >绑定二哥编程星球，提升每天对话次数</a>
+                                >绑定已有星球编号，提升每天对话次数</a>
                                 <span th:case="0" class="annotation">审核中</span>
-                                <span th:case="1" class="annotation">试用中，添加管理员微信 itwanger 催审核</span>
+                                <span th:case="1" class="annotation">试用中，等待审核</span>
                                 <div class="c-bubble-trigger com-verification" th:case="2">
                                     <i class="verified"></i>
                                 </div>

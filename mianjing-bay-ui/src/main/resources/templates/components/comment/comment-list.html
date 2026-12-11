@@ -92,7 +92,7 @@
       <img
         th:if="${global.isLogin}"
         th:alt="${global.user.userName}"
-        th:src="${global.user.photo}"
+        th:src="${global.siteInfo.displayAvatar(global.user.photo)}"
         class="comment-write-img"
       />
       <!-- <div th:if="${!global.isLogin}"></div> -->

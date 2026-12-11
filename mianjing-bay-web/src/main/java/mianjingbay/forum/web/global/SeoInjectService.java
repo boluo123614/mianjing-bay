@@ -43,8 +43,8 @@ import java.util.stream.Collectors;
  */
 @Service
 public class SeoInjectService {
-    private static final String KEYWORDS = "技术派,开源社区,java,springboot,IT,程序员,开发者,mysql,redis,Java基础,多线程,JVM,虚拟机,数据库,MySQL,Spring,Redis,MyBatis,系统设计,分布式,RPC,高可用,高并发,沉默王二";
-    private static final String DES = "技术派,一个基于 Spring Boot、MyBatis-Plus、MySQL、Redis、ElasticSearch、MongoDB、Docker、RabbitMQ 等技术栈实现的社区系统，采用主流的互联网技术架构、全新的UI设计、支持一键源码部署，拥有完整的文章&教程发布/搜索/评论/统计流程等，代码完全开源，没有任何二次封装，是一个非常适合二次开发/实战的现代化社区项目。学编程，就上技术派";
+    private static final String KEYWORDS = "面经湾,面经,求职,校招,实习,面试";
+    private static final String DES = "面经湾是面向校招和实习求职者的面经交流社区。";
     private static final int DESCRIPTION_MAX_LENGTH = 180;
     private static final String PAYWALL_SELECTOR = ".paywall";
     private static final String[] SEO_ENTITY_KEYWORDS = {
@@ -55,9 +55,9 @@ public class SeoInjectService {
     @Resource
     private GlobalViewConfig globalViewConfig;
 
-    private static final String COLUMN_HOME_TITLE = "AI 实战项目教程：派聪明 RAG、PaiFlow、PaiCLI、技术派";
-    private static final String COLUMN_HOME_DESCRIPTION = "技术派 AI 实战项目教程集合，覆盖派聪明 RAG 知识库、PaiFlow 企业级 Agent 工作流、PaiCLI Java Agent CLI、技术派社区、PmHub 微服务等项目，提供源码、架构设计、部署、简历和面试教程。";
-    private static final String COLUMN_HOME_KEYWORDS = "AI实战项目,派聪明,RAG,PaiFlow,PaiCLI,Agent,技术派,PmHub,Java项目教程";
+    private static final String COLUMN_HOME_TITLE = "教程专栏";
+    private static final String COLUMN_HOME_DESCRIPTION = "浏览面经湾的教程专栏、学习路线和项目经验。";
+    private static final String COLUMN_HOME_KEYWORDS = "面经湾,教程专栏,学习路线,项目经验";
 
     /**
      * 文章详情页的seo标签
@@ -117,7 +117,7 @@ public class SeoInjectService {
         // 添加发布者信息
         Map<String, Object> publisher = new HashMap<>();
         publisher.put("@type", "Organization");
-        publisher.put("name", "技术派");
+        publisher.put("name", globalViewConfig.getWebsiteName());
         
         Map<String, Object> logo = new HashMap<>();
         logo.put("@type", "ImageObject");
@@ -196,7 +196,7 @@ public class SeoInjectService {
         // 添加发布者信息
         Map<String, Object> publisher = new HashMap<>();
         publisher.put("@type", "Organization");
-        publisher.put("name", "技术派");
+        publisher.put("name", globalViewConfig.getWebsiteName());
         
         Map<String, Object> logo = new HashMap<>();
         logo.put("@type", "ImageObject");
@@ -287,7 +287,7 @@ public class SeoInjectService {
         List<SeoTagVo> list = seo.getOgp();
         Map<String, Object> jsonLd = seo.getJsonLd();
 
-        String columnName = StringUtils.defaultIfBlank(column.getColumn(), "技术派项目教程");
+        String columnName = StringUtils.defaultIfBlank(column.getColumn(), "教程专栏");
         String title = columnName + "：项目介绍、源码教程、学习路线和面试指南";
         String description = buildColumnLandingDescription(column);
         String keywords = buildArticleKeywords(columnName, null, null, columnName);
@@ -310,7 +310,7 @@ public class SeoInjectService {
         jsonLd.put("description", description);
         Map<String, Object> provider = new HashMap<>();
         provider.put("@type", "Organization");
-        provider.put("name", "技术派");
+        provider.put("name", globalViewConfig.getWebsiteName());
         provider.put("url", globalViewConfig.getHost());
         jsonLd.put("provider", provider);
 
@@ -368,7 +368,7 @@ public class SeoInjectService {
         // 也把抓取预算让给真正的文章内容。follow 保留页面内链的权重传递。
         replaceOgpTag(list, "robots", "noindex, follow");
 
-        String title = "技术派 | " + user.getUserHome().getUserName() + " 的主页";
+        String title = user.getUserHome().getUserName() + " 的主页 - " + globalViewConfig.getWebsiteName();
         list.add(new SeoTagVo("og:title", title));
         list.add(new SeoTagVo("og:description", user.getUserHome().getProfile()));
         list.add(new SeoTagVo("og:type", "article"));
@@ -397,19 +397,20 @@ public class SeoInjectService {
     public Seo defaultSeo() {
         Seo seo = initBasicSeoTag();
         List<SeoTagVo> list = seo.getOgp();
-        list.add(new SeoTagVo("og:title", "技术派 - 学编程就上技术派"));
+        String title = globalViewConfig.getWebsiteName() + " - 校招与实习面经社区";
+        list.add(new SeoTagVo("og:title", title));
         list.add(new SeoTagVo("og:description", DES));
         list.add(new SeoTagVo("og:type", "website"));
         list.add(new SeoTagVo("og:locale", "zh-CN"));
 
-        list.add(new SeoTagVo("title", "技术派 - 学编程就上技术派"));
+        list.add(new SeoTagVo("title", title));
         list.add(new SeoTagVo("description", DES));
         list.add(new SeoTagVo("keywords", KEYWORDS));
 
         Map<String, Object> jsonLd = seo.getJsonLd();
         jsonLd.put("@context", "https://schema.org");
         jsonLd.put("@type", "WebSite");
-        jsonLd.put("name", "技术派");
+        jsonLd.put("name", globalViewConfig.getWebsiteName());
         jsonLd.put("url", globalViewConfig.getHost());
         jsonLd.put("description", DES);
         
@@ -557,7 +558,7 @@ public class SeoInjectService {
     }
 
     private String buildColumnLandingDescription(ColumnDTO column) {
-        String name = StringUtils.defaultIfBlank(column.getColumn(), "技术派项目教程");
+        String name = StringUtils.defaultIfBlank(column.getColumn(), "教程专栏");
         String intro = cleanSeoText(column.getIntroduction());
         if (StringUtils.isBlank(intro)) {
             return abbreviateDescription(name + "项目教程，包含项目介绍、技术栈、源码学习路线、部署实践、简历写法和面试指南。");

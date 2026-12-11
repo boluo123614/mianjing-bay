@@ -4,7 +4,9 @@ import mianjingbay.forum.api.model.exception.ForumException;
 import mianjingbay.forum.api.model.vo.config.NavbarConfigDTO;
 import mianjingbay.forum.api.model.vo.config.NavbarItemDTO;
 import mianjingbay.forum.core.util.JsonUtil;
+import mianjingbay.forum.service.config.property.NavbarConfigProperties;
 import org.junit.jupiter.api.Test;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.Arrays;
 
@@ -46,6 +48,35 @@ class NavbarConfigServiceImplTest {
         ));
 
         assertThrows(ForumException.class, () -> service.normalizeAndValidate(request));
+    }
+
+    @Test
+    void shouldOnlyRenderSiteChatWhenNavbarConfigIsMissingOrInvalid() {
+        NavbarConfigProperties properties = new NavbarConfigProperties();
+        ReflectionTestUtils.setField(service, "properties", properties);
+
+        assertThat(service.getEnabledItems()).extracting("url").containsExactly("/chat");
+        properties.setNavbarItemsConfig("invalid");
+        assertThat(service.getEnabledItems()).extracting("url").containsExactly("/chat");
+        properties.setNavbarItemsConfig("{\"items\":[]}");
+        assertThat(service.getEnabledItems()).isEmpty();
+    }
+
+    @Test
+    void shouldSkipStoredUpstreamPromotionsAndKeepCustomLinks() {
+        NavbarConfigDTO stored = new NavbarConfigDTO();
+        stored.setItems(Arrays.asList(
+                item("one", "旧推广", "https://SMART.PAICODING.COM/", true, true),
+                item("two", "旧简历", "https://resume.paicoding.com/", true, true),
+                item("three", "站内聊天", "/chat", true, false),
+                item("four", "自定义", "https://example.com/resources", true, true)
+        ));
+        NavbarConfigProperties properties = new NavbarConfigProperties();
+        properties.setNavbarItemsConfig(JsonUtil.toStr(stored));
+        ReflectionTestUtils.setField(service, "properties", properties);
+
+        assertThat(service.getEnabledItems()).extracting("url").containsExactly("/chat", "https://example.com/resources");
+        assertThat(service.getConfig().getItems()).hasSize(4);
     }
 
     private NavbarConfigDTO normalize(NavbarItemDTO item) {

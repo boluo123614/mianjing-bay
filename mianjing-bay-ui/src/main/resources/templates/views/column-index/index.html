@@ -2,7 +2,7 @@
 <html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
 <div th:replace="components/layout/header :: head(~{::title}, ~{}, ~{})">
     <title th:text="${vo.column + '：项目介绍、源码教程、学习路线和面试指南 - ' + global.siteInfo.websiteName}">
-        项目教程 | 技术派
+        项目教程 | 面经湾
     </title>
 </div>
 
@@ -500,7 +500,7 @@
                     </p>
                     <div class="course-author">
                         <img th:if="${vo.authorAvatar != null && !#strings.isEmpty(vo.authorAvatar)}"
-                             th:src="${vo.authorAvatar}"
+                             th:src="${global.siteInfo.displayAvatar(vo.authorAvatar)}"
                              th:alt="${vo.authorName + '头像'}"
                              loading="lazy">
                         <span th:text="${vo.authorName}">作者</span>

@@ -20,4 +20,6 @@
 3. 在根目录执行 mvn -Pdev -pl mianjing-bay-web -am -DskipTests compile。在 IDE 中用 Java 8 启动 mianjingbay.forum.web.MianjingBayApplication。
 4. 在实际监听端口打开 /doc.html 进行接口调试。公开种子不附带原站账号和文章。现有注册接口要求有效的知识星球编号，隔离测试使用仅存于测试库的临时账号。未启用 DeepSeek 时，发布文章请显式填写 urlSlug，以小写字母、数字和连字符组成，并避免纯数字。
 
+部署时通过 MIANJING_BAY_SITE_URL 设置公开站点地址，供 canonical、Sitemap 和 robots.txt 使用。静态资源默认由应用提供。使用订阅号微信登录时，可通过 MIANJING_BAY_WX_LOGIN_QR_URL 提供本站公众号二维码。
+
 本副本裁剪过旧的种子数据，只用于独立空库初始化；不得直接与原项目已经迁移的数据库共用。公开源码仓库与对外部署、发布可执行包属于不同交付，后者需单独验证运行及第三方许可。

@@ -2,8 +2,11 @@ package mianjingbay.forum.web.config;
 
 import mianjingbay.forum.api.model.util.cdn.CdnUtil;
 import lombok.Data;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.stereotype.Component;
+
+import java.util.regex.Pattern;
 
 /**
  * @author yihui
@@ -13,6 +16,13 @@ import org.springframework.stereotype.Component;
 @ConfigurationProperties(prefix = "view.site")
 @Component
 public class GlobalViewConfig {
+    private static final Pattern UPSTREAM_DEFAULT_AVATAR =
+            Pattern.compile("https://cdn\\.tobebetterjavaer\\.com/paicoding/avatar/[0-9]{4}\\.png");
+
+    public String displayAvatar(String photo) {
+        return StringUtils.isBlank(photo) || UPSTREAM_DEFAULT_AVATAR.matcher(photo).matches()
+                ? "/img/default-avatar.svg" : photo;
+    }
 
     /**
      * true 表示开启了微信支付

@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
   <div th:replace="components/layout/header :: head(~{::title}, ~{}, ~{})">
-    <title th:text="${global.siteInfo.websiteName}">技术派</title>
+    <title th:text="${global.siteInfo.websiteName}">面经湾</title>
   </div>
   <link href="/css/views/home.css" th:href="${global.siteInfo.oss + '/css/views/home.css'}" rel="stylesheet"/>
 
@@ -12,7 +12,7 @@
     <!-- 正文内容 -->
     <div class="home">
       <!-- 隐藏的 H1 标签，用于 SEO -->
-      <h1 style="position: absolute; left: -9999px; top: -9999px;">技术派 - 学编程就上技术派</h1>
+      <h1 style="position: absolute; left: -9999px; top: -9999px;" th:text="${global.siteInfo.websiteName}">面经湾</h1>
       
       <!-- 类别筛选 -->
       <div

@@ -100,10 +100,7 @@ public class SidebarServiceImpl implements SidebarService {
             );
         });
         return new SideBarDTO()
-                .setTitle("关于技术派")
-                // TODO 知识星球的
-                .setImg("https://cdn.tobebetterjavaer.com/paicoding/main/paicoding-zsxq.jpg")
-                .setUrl("https://paicoding.com/article/detail/2422000009961473")
+                .setTitle("站点公告")
                 .setItems(items)
                 .setStyle(SidebarStyleEnum.NOTICE.getStyle());
     }
@@ -221,9 +218,8 @@ public class SidebarServiceImpl implements SidebarService {
     @Override
     @Cacheable(key = "'columnSidebar'", cacheManager = "caffeineCacheManager", cacheNames = "column")
     public List<SideBarDTO> queryColumnSidebarList() {
-        List<SideBarDTO> list = new ArrayList<>();
-        list.add(subscribeSideBar());
-        return list;
+        SideBarDTO subscription = subscribeSideBar();
+        return subscription == null ? Collections.emptyList() : Collections.singletonList(subscription);
     }
 
 
@@ -235,10 +231,7 @@ public class SidebarServiceImpl implements SidebarService {
     private SideBarDTO subscribeSideBar() {
         List<ConfigDTO> subscribeList = configService.getConfigList(ConfigTypeEnum.COLUMN);
         if (subscribeList.isEmpty()) {
-            return new SideBarDTO().setTitle("订阅").setSubTitle("楼仔")
-                    .setImg("//cdn.tobebetterjavaer.com/paicoding/a768cfc54f59d4a056f79d1c959dcae9.jpg")
-                    .setContent("10本校招必刷八股文")
-                    .setStyle(SidebarStyleEnum.SUBSCRIBE.getStyle());
+            return null;
         }
         ConfigDTO config = subscribeList.get(0);
         String tagsDesc = "";
