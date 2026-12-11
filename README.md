@@ -17,7 +17,7 @@
 
 1. 创建独立本地 MySQL 和 Redis 实例。使用新的 MySQL 库（默认 mianjing_bay），为开发账号配置必要权限。
 2. 在运行环境中设置 PAICODING_DB_USERNAME、PAICODING_DB_PASSWORD 以及独立生成的 PAICODING_JWT_SECRET 和 PAICODING_PASSWORD_SALT。密码盐须与测试数据库一起保存，已有账号的数据库不要直接更换。其他中间件和第三方服务按 [.env.example](.env.example) 按需配置。示例文件只用于列出变量，运行时请通过系统或 IDE 注入，切勿填入后提交。
-3. 在根目录执行 mvn -Pdev -pl paicoding-web -am -DskipTests compile。在 IDE 中用 Java 8 启动 com.github.paicoding.forum.web.QuickForumApplication。
+3. 在根目录执行 mvn -Pdev -pl mianjing-bay-web -am -DskipTests compile。在 IDE 中用 Java 8 启动 com.github.paicoding.forum.web.QuickForumApplication。
 4. 在实际监听端口打开 /doc.html 进行接口调试。公开种子不附带原站账号和文章。现有注册接口要求有效的知识星球编号，隔离测试使用仅存于测试库的临时账号。未启用 DeepSeek 时，发布文章请显式填写 urlSlug，以小写字母、数字和连字符组成，并避免纯数字。
 
 本副本裁剪过旧的种子数据，只用于独立空库初始化；不得直接与原项目已经迁移的数据库共用。公开源码仓库与对外部署、发布可执行包属于不同交付，后者需单独验证运行及第三方许可。

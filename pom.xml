@@ -4,11 +4,11 @@
     <modelVersion>4.0.0</modelVersion>
     <packaging>pom</packaging>
     <modules>
-        <module>paicoding-ui</module>
-        <module>paicoding-web</module>
-        <module>paicoding-service</module>
-        <module>paicoding-core</module>
-        <module>paicoding-api</module>
+        <module>mianjing-bay-ui</module>
+        <module>mianjing-bay-web</module>
+        <module>mianjing-bay-service</module>
+        <module>mianjing-bay-core</module>
+        <module>mianjing-bay-api</module>
     </modules>
     <parent>
         <groupId>org.springframework.boot</groupId>
@@ -17,9 +17,9 @@
         <relativePath/> <!-- lookup parent from repository -->
     </parent>
     <groupId>com.github.paicoding.forum</groupId>
-    <artifactId>paicoding-forum</artifactId>
+    <artifactId>mianjing-bay</artifactId>
     <version>0.0.1-SNAPSHOT</version>
-    <name>paicoding-forum</name>
+    <name>mianjing-bay</name>
     <description>simple forum by java &amp; spring</description>
     <properties>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
@@ -51,25 +51,25 @@
         <dependencies>
             <dependency>
                 <groupId>com.github.paicoding.forum</groupId>
-                <artifactId>paicoding-api</artifactId>
+                <artifactId>mianjing-bay-api</artifactId>
                 <version>0.0.1-SNAPSHOT</version>
             </dependency>
 
             <dependency>
                 <groupId>com.github.paicoding.forum</groupId>
-                <artifactId>paicoding-ui</artifactId>
+                <artifactId>mianjing-bay-ui</artifactId>
                 <version>0.0.1-SNAPSHOT</version>
             </dependency>
 
             <dependency>
                 <groupId>com.github.paicoding.forum</groupId>
-                <artifactId>paicoding-service</artifactId>
+                <artifactId>mianjing-bay-service</artifactId>
                 <version>0.0.1-SNAPSHOT</version>
             </dependency>
 
             <dependency>
                 <groupId>com.github.paicoding.forum</groupId>
-                <artifactId>paicoding-core</artifactId>
+                <artifactId>mianjing-bay-core</artifactId>
                 <version>0.0.1-SNAPSHOT</version>
             </dependency>
 

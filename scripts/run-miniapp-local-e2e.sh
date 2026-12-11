@@ -95,15 +95,15 @@ else
 fi
 printf '%s' "${PORT}" >"${DEV_PORT_FILE}"
 
-log "packaging paicoding-web with Java 8"
+log "packaging mianjing-bay-web with Java 8"
 log "build log: ${BUILD_LOG}"
-if ! "${MAVEN_BIN}" -Pdev -pl paicoding-web -am -DskipTests package >"${BUILD_LOG}" 2>&1; then
+if ! "${MAVEN_BIN}" -Pdev -pl mianjing-bay-web -am -DskipTests package >"${BUILD_LOG}" 2>&1; then
   printf '[miniapp-local-e2e] backend package failed; see %s\n' "${BUILD_LOG}" >&2
   tail -n 80 "${BUILD_LOG}" >&2 || true
   exit 1
 fi
 
-if ! "${MAVEN_BIN}" -q -Pdev -pl paicoding-web -DskipTests \
+if ! "${MAVEN_BIN}" -q -Pdev -pl mianjing-bay-web -DskipTests \
   dependency:build-classpath \
   -DincludeScope=runtime \
   -Dmdep.outputFile="${CLASSPATH_FILE}" >>"${BUILD_LOG}" 2>&1; then
@@ -116,13 +116,13 @@ if [ ! -s "${CLASSPATH_FILE}" ]; then
   printf '[miniapp-local-e2e] missing runtime classpath file: %s\n' "${CLASSPATH_FILE}" >&2
   exit 1
 fi
-MODULE_CLASSPATH="paicoding-web/target/classes:paicoding-ui/target/classes:paicoding-service/target/classes:paicoding-core/target/classes:paicoding-api/target/classes"
+MODULE_CLASSPATH="mianjing-bay-web/target/classes:mianjing-bay-ui/target/classes:mianjing-bay-service/target/classes:mianjing-bay-core/target/classes:mianjing-bay-api/target/classes"
 DEPENDENCY_CLASSPATH="$(tr ':' '\n' <"${CLASSPATH_FILE}" \
   | rg -v '/com/github/paicoding/forum/paicoding-(ui|api|core|service|web)/' \
   | paste -sd ':' -)"
 RUNTIME_CLASSPATH="${MODULE_CLASSPATH}:${DEPENDENCY_CLASSPATH}"
 
-log "starting paicoding-web on ${BASE_URL}"
+log "starting mianjing-bay-web on ${BASE_URL}"
 log "backend log: ${APP_LOG}"
 "${JAVA_HOME}/bin/java" -Dfile.encoding=UTF-8 -cp "${RUNTIME_CLASSPATH}" \
   com.github.paicoding.forum.web.QuickForumApplication \

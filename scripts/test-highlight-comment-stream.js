@@ -9,12 +9,12 @@ const vm = require('vm');
 const ROOT = path.resolve(__dirname, '..');
 const SCRIPT_PATH = path.join(
   ROOT,
-  'paicoding-ui/src/main/resources/static/js/biz/highlightcomment.js'
+  'mianjing-bay-ui/src/main/resources/static/js/biz/highlightcomment.js'
 );
 const SCRIPT_SOURCE = fs.readFileSync(SCRIPT_PATH, 'utf8');
 const TEMPLATE_PATHS = [
-  path.join(ROOT, 'paicoding-ui/src/main/resources/templates/views/article-detail/index.html'),
-  path.join(ROOT, 'paicoding-ui/src/main/resources/templates/views/column-detail/index.html')
+  path.join(ROOT, 'mianjing-bay-ui/src/main/resources/templates/views/article-detail/index.html'),
+  path.join(ROOT, 'mianjing-bay-ui/src/main/resources/templates/views/column-detail/index.html')
 ];
 const encoder = new TextEncoder();
 

@@ -2,7 +2,7 @@
 
 ## 本地开发
 
-1. 后端启动本地 `paicoding-web`。小程序开发版默认请求 `http://127.0.0.1:8080`，如果后端启动日志显示了其他端口，用 `utils/config.js` 里的 `API_BASE_URL.develop` 临时改成本地端口。
+1. 后端启动本地 `mianjing-bay-web`。小程序开发版默认请求 `http://127.0.0.1:8080`，如果后端启动日志显示了其他端口，用 `utils/config.js` 里的 `API_BASE_URL.develop` 临时改成本地端口。
 2. 使用微信开发者工具打开 `paicoding-miniapp`。
 3. `project.config.json` 默认开启域名校验。仅本地联调 `127.0.0.1` 时，可在微信开发者工具本机设置里临时勾选“不校验合法域名、web-view 域名、TLS 版本以及 HTTPS 证书”，不要把生产配置改成绕过域名校验。
 4. 本地没有小程序 `AppSecret` 时，后端 dev/test 配置允许 mock 登录；拿到真实 AppID/AppSecret 后，把 `utils/config.js` 的 `forceMockLogin` 保持为 `false`，并配置后端环境变量：
@@ -19,7 +19,7 @@
    ```bash
    ../scripts/run-miniapp-local-e2e.sh
    ```
-   该脚本会用 JDK8 和 dev profile 启动本地 `paicoding-web`，自动选择 `18080` 起的空闲端口，跑完 `/mini/api/**` smoke 后关闭自己启动的后端进程；如果本地 MySQL/Redis/ES 等依赖未就绪，按脚本输出的 backend log 定位即可。
+   该脚本会用 JDK8 和 dev profile 启动本地 `mianjing-bay-web`，自动选择 `18080` 起的空闲端口，跑完 `/mini/api/**` smoke 后关闭自己启动的后端进程；如果本地 MySQL/Redis/ES 等依赖未就绪，按脚本输出的 backend log 定位即可。
 
 ## 功能范围
 

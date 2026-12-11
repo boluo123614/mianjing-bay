@@ -10,8 +10,8 @@ if ! rg -q '/usr/libexec/java_home -v 1\.8' "${SCRIPT}"; then
   exit 1
 fi
 
-if ! rg -q -- '-Pdev -pl paicoding-web -am -DskipTests' "${SCRIPT}"; then
-  printf 'miniapp local e2e test: script must package paicoding-web with dev profile and skip tests\n' >&2
+if ! rg -q -- '-Pdev -pl mianjing-bay-web -am -DskipTests' "${SCRIPT}"; then
+  printf 'miniapp local e2e test: script must package mianjing-bay-web with dev profile and skip tests\n' >&2
   exit 1
 fi
 

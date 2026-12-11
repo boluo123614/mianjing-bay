@@ -305,8 +305,8 @@ else
   fail "AI component must bind overflow monitor and log '[ai-mode] article-card overflow monitor=on' for render validation"
 fi
 
-if rg -q 'mockEnabled: \$\{PAICODING_WX_MINI_MOCK_ENABLED:false\}' paicoding-web/src/main/resources-env/pre/application-login.yml \
-  && rg -q 'mockEnabled: \$\{PAICODING_WX_MINI_MOCK_ENABLED:false\}' paicoding-web/src/main/resources-env/prod/application-login.yml; then
+if rg -q 'mockEnabled: \$\{PAICODING_WX_MINI_MOCK_ENABLED:false\}' mianjing-bay-web/src/main/resources-env/pre/application-login.yml \
+  && rg -q 'mockEnabled: \$\{PAICODING_WX_MINI_MOCK_ENABLED:false\}' mianjing-bay-web/src/main/resources-env/prod/application-login.yml; then
   pass "pre/prod wx-mini mockEnabled defaults to false"
 else
   fail "pre/prod wx-mini mockEnabled must default to false"

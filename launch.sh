@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 
-WEB_PATH="paicoding-web"
-JAR_NAME="paicoding-web-0.0.1-SNAPSHOT.jar"
+WEB_PATH="mianjing-bay-web"
+JAR_NAME="mianjing-bay-web-0.0.1-SNAPSHOT.jar"
 LOG_DIR="logs"
 STARTUP_LOG_FILE="${LOG_DIR}/startup-prod.log"
 

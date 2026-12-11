@@ -123,13 +123,13 @@ if [ "${RUN_JAVA_TESTS}" = "true" ]; then
   JAVA8_HOME="${JAVA8_HOME:-$(/usr/libexec/java_home -v 1.8)}"
   export JAVA_HOME="${JAVA8_HOME}"
   export PATH="${JAVA8_HOME}/bin:${PATH}"
-  "${MAVEN_BIN}" -pl paicoding-web -am -DfailIfNoTests=false \
+  "${MAVEN_BIN}" -pl mianjing-bay-web -am -DfailIfNoTests=false \
     -Dtest=GlobalInitServiceMiniProgramTest,ReqRecordFilterMiniProgramTest,WxMiniProgramAuthServiceTest,WxMiniProgramRestControllerTest,DynamicConfigContainerRedactionTest test
 
   log "checking Java 8 bytecode descriptors"
   descriptor_report="$(mktemp)"
   "${JAVA_HOME}/bin/javap" \
-    -classpath "paicoding-web/target/classes:paicoding-service/target/classes:paicoding-api/target/classes" \
+    -classpath "mianjing-bay-web/target/classes:mianjing-bay-service/target/classes:mianjing-bay-api/target/classes" \
     -s -p \
     com.github.paicoding.forum.web.front.miniprogram.rest.WxMiniProgramRestController \
     com.github.paicoding.forum.web.front.miniprogram.service.WxMiniProgramAuthService \

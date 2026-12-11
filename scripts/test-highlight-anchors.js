@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 const fs = require('node:fs');
 const {chromium} = require('playwright');
-const assets = path.join(__dirname, '../paicoding-ui/src/main/resources/static');
+const assets = path.join(__dirname, '../mianjing-bay-ui/src/main/resources/static');
 const filterTemplate = path.join(assets, '../templates/components/comment/highlight-filter.html');
 const filterMarkup = fs.readFileSync(filterTemplate, 'utf8').match(/<div th:fragment=[\s\S]*<\/div>/)[0];
 const original = '一个超级简化版的 Claude Code，大概 400 行代码就能跑起来。';
