@@ -166,6 +166,9 @@ public class SitemapServiceImpl implements SitemapService {
         RedisClient.del(SITE_MAP_CACHE_KEY);
         while (true) {
             List<SimpleArticleDTO> list = articleDao.getBaseMapper().listArticlesOrderById(lastId, SCAN_SIZE);
+            if (list.isEmpty()) {
+                break;
+            }
             // 刷新文章的统计信息
             list.forEach(s -> countService.refreshArticleStatisticInfo(s.getId()));
 
