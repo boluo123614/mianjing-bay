@@ -85,6 +85,15 @@ public class ArticleDao extends ServiceImpl<ArticleMapper, ArticleDO> {
         return dto;
     }
 
+    public ArticleDO getByIdForUpdate(Long articleId) {
+        return lambdaQuery().eq(ArticleDO::getId, articleId).last("FOR UPDATE").one();
+    }
+
+    public boolean existsHistoricalSlug(String urlSlug) {
+        // 已软删除的文章也保留原地址，避免旧链接指向另一篇文章。
+        return lambdaQuery().eq(ArticleDO::getUrlSlug, urlSlug).exists();
+    }
+
     public ArticleDO getByUrlSlug(String urlSlug) {
         return lambdaQuery()
                 .eq(ArticleDO::getUrlSlug, urlSlug)

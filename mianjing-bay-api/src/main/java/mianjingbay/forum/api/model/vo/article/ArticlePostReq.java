@@ -35,7 +35,7 @@ public class ArticlePostReq implements Serializable {
     /**
      * URL slug,用于SEO友好URL
      */
-    @ApiModelProperty("文章URL标识，如 resume；留空则根据标题自动生成")
+    @ApiModelProperty("新文章可指定 URL 标识，如 resume；留空自动生成。编辑保留原地址")
     private String urlSlug;
 
     /**

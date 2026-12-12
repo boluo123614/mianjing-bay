@@ -11,16 +11,13 @@ import mianjingbay.forum.core.permission.UserRole;
 import mianjingbay.forum.core.senstive.SensitiveService;
 import mianjingbay.forum.core.util.NumUtil;
 import mianjingbay.forum.core.util.SpringUtil;
-import mianjingbay.forum.core.util.UrlSlugUtil;
-import mianjingbay.forum.core.util.id.IdUtil;
 import mianjingbay.forum.service.article.conveter.ArticleConverter;
 import mianjingbay.forum.service.article.repository.dao.ArticleDao;
 import mianjingbay.forum.service.article.repository.dao.ArticleTagDao;
-import mianjingbay.forum.service.article.repository.dao.ColumnDao;
 import mianjingbay.forum.service.article.repository.entity.ArticleDO;
 import mianjingbay.forum.service.article.service.ArticleWriteService;
 import mianjingbay.forum.service.article.service.ColumnSettingService;
-import mianjingbay.forum.service.article.service.SlugGeneratorService;
+import mianjingbay.forum.service.article.service.ContentSlugService;
 import mianjingbay.forum.service.image.service.ImageService;
 import mianjingbay.forum.service.user.service.AuthorWhiteListService;
 import mianjingbay.forum.service.user.service.UserFootService;
@@ -34,7 +31,6 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import javax.annotation.Resource;
 import java.util.Date;
-import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
 
@@ -56,10 +52,7 @@ public class ArticleWriteServiceImpl implements ArticleWriteService {
     private ColumnSettingService columnSettingService;
 
     @Autowired
-    private ColumnDao columnDao;
-
-    @Autowired
-    private SlugGeneratorService slugGeneratorService;
+    private ContentSlugService contentSlugService;
 
     @Autowired
     private UserFootService userFootService;
@@ -91,7 +84,6 @@ public class ArticleWriteServiceImpl implements ArticleWriteService {
     @Override
     public Long saveArticle(ArticlePostReq req, Long author) {
         ArticleDO article = ArticleConverter.toArticleDo(req, author);
-        article.setUrlSlug(resolveArticleUrlSlug(req));
         String content = imageService.mdImgReplace(req.getContent());
         if (!canBypassArticlePublishModeration(author)) {
             recordSensitiveHits(req.getTitle(), req.getSummary(), content);
@@ -101,9 +93,10 @@ public class ArticleWriteServiceImpl implements ArticleWriteService {
             public Long doInTransaction(TransactionStatus status) {
                 Long articleId;
                 if (NumUtil.nullOrZero(req.getArticleId())) {
-                    articleId = insertArticle(article, content, req.getTagIds());
+                    articleId = insertArticle(article, req.getUrlSlug(), content, req.getTagIds());
                     log.info("文章发布成功! title={}", req.getTitle());
                 } else {
+                    keepArticleIdentity(article, req, author);
                     articleId = updateArticle(article, content, req.getTagIds());
                     log.info("文章更新成功！ title={}", article.getTitle());
                 }
@@ -116,63 +109,30 @@ public class ArticleWriteServiceImpl implements ArticleWriteService {
         });
     }
 
-    private String resolveArticleUrlSlug(ArticlePostReq req) {
-        String inputSlug = StringUtils.trimToNull(req.getUrlSlug());
-        if (inputSlug != null) {
-            String normalizedSlug = inputSlug.toLowerCase(Locale.ENGLISH);
-            if (!isValidArticleSlug(normalizedSlug)) {
-                throw ExceptionUtil.of(StatusEnum.ILLEGAL_ARGUMENTS_MIXED, "文章slug只能包含小写字母、数字和连字符，且不能是纯数字!");
+    private void keepArticleIdentity(ArticleDO article, ArticlePostReq req, Long author) {
+        ArticleDO stored = articleDao.getByIdForUpdate(article.getId());
+        if (stored == null || Objects.equals(stored.getDeleted(), YesOrNoEnum.YES.getCode())) {
+            throw ExceptionUtil.of(StatusEnum.ARTICLE_NOT_EXISTS, article.getId());
+        }
+        // 后台管理入口以 null 传入作者，普通 Web 和小程序入口只允许作者保存。
+        if (author != null && !Objects.equals(stored.getUserId(), author)) {
+            throw ExceptionUtil.of(StatusEnum.FORBID_ERROR_MIXED, "请确认文章是否属于您!");
+        }
+        contentSlugService.requireUnchangedArticleSlug(stored.getUrlSlug(), req.getUrlSlug());
+        article.setUrlSlug(stored.getUrlSlug());
+        article.setUserId(stored.getUserId());
+        if (req.getReadType() == null) {
+            article.setReadType(stored.getReadType());
+        }
+        if (Objects.equals(stored.getReadType(), ArticleReadTypeEnum.PAY_READ.getType())
+                && Objects.equals(article.getReadType(), stored.getReadType())) {
+            if (req.getPayAmount() == null) {
+                article.setPayAmount(stored.getPayAmount());
             }
-            return generateUniqueArticleSlug(normalizedSlug, req.getArticleId());
-        }
-
-        if (!NumUtil.nullOrZero(req.getArticleId())) {
-            ArticleDO oldArticle = articleDao.getById(req.getArticleId());
-            if (oldArticle != null) {
-                return oldArticle.getUrlSlug();
+            if (StringUtils.isBlank(req.getPayWay())) {
+                article.setPayWay(stored.getPayWay());
             }
         }
-
-        String titleForSlug = StringUtils.defaultIfBlank(req.getShortTitle(), req.getTitle());
-        return generateUniqueArticleSlug(generateArticleSlug(titleForSlug), req.getArticleId());
-    }
-
-    private String generateArticleSlug(String title) {
-        String slug = generateSeoSlug(title);
-        if (StringUtils.isBlank(slug)) {
-            slug = "article";
-        } else if (StringUtils.isNumeric(slug)) {
-            slug = "article-" + slug;
-        }
-        return slug;
-    }
-
-    private String generateSeoSlug(String title) {
-        try {
-            return slugGeneratorService.generateSlugWithAI(title);
-        } catch (Exception e) {
-            log.warn("AI生成文章slug失败: title={}", title, e);
-            throw ExceptionUtil.of(StatusEnum.UNEXPECT_ERROR, "AI生成文章slug失败: " + e.getMessage());
-        }
-    }
-
-    private String generateUniqueArticleSlug(String baseSlug, Long articleId) {
-        if (StringUtils.isBlank(baseSlug)) {
-            baseSlug = "article";
-        }
-        if (StringUtils.isNumeric(baseSlug)) {
-            baseSlug = "article-" + baseSlug;
-        }
-        String slug = baseSlug;
-        int suffix = 2;
-        while (articleDao.existsUrlSlug(slug, articleId) || columnDao.existsUrlSlug(slug, null)) {
-            slug = baseSlug + "-" + suffix++;
-        }
-        return slug;
-    }
-
-    private boolean isValidArticleSlug(String urlSlug) {
-        return StringUtils.isNotBlank(urlSlug) && UrlSlugUtil.isValidSlug(urlSlug) && !StringUtils.isNumeric(urlSlug);
     }
 
     /**
@@ -183,18 +143,21 @@ public class ArticleWriteServiceImpl implements ArticleWriteService {
      * @param tags
      * @return
      */
-    private Long insertArticle(ArticleDO article, String content, Set<Long> tags) {
+    private Long insertArticle(ArticleDO article, String suppliedSlug, String content, Set<Long> tags) {
         // article + article_detail + tag  三张表的数据变更
         if (needToReview(article)) {
             // 非白名单中的作者发布文章需要进行审核
             article.setStatus(PushStatusEnum.REVIEW.getCode());
         }
 
-        // 1. 保存文章
-        // 使用分布式id生成文章主键
-        Long articleId = IdUtil.genId();
-        article.setId(articleId);
-        articleDao.saveOrUpdate(article);
+        // 让现有 AUTO_INCREMENT 主键分配 ID，Slug 与文章同事务提交。
+        article.setId(null);
+        article.setUrlSlug("");
+        if (!articleDao.save(article) || article.getId() == null) {
+            throw new IllegalStateException("Could not insert article");
+        }
+        Long articleId = article.getId();
+        contentSlugService.assignArticleSlug(article, suppliedSlug);
 
         // 2. 保存文章内容
         articleDao.saveArticleContent(articleId, content);

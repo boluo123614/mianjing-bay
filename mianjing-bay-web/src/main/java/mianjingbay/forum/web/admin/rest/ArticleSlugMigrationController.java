@@ -63,7 +63,7 @@ public class ArticleSlugMigrationController {
             if (success) {
                 return ResVo.ok("Slug重新生成成功");
             } else {
-                return ResVo.fail(StatusEnum.ILLEGAL_ARGUMENTS_MIXED, "Slug重新生成失败,文章可能不存在或标题为空");
+                return ResVo.fail(StatusEnum.ILLEGAL_ARGUMENTS_MIXED, "文章不存在，或已有固定 Slug");
             }
         } catch (Exception e) {
             log.error("Slug重新生成失败", e);

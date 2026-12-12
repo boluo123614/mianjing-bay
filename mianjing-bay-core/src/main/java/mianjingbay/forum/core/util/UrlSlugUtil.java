@@ -5,6 +5,7 @@ import net.sourceforge.pinyin4j.format.HanyuPinyinCaseType;
 import net.sourceforge.pinyin4j.format.HanyuPinyinOutputFormat;
 import net.sourceforge.pinyin4j.format.HanyuPinyinToneType;
 import net.sourceforge.pinyin4j.format.HanyuPinyinVCharType;
+import net.sourceforge.pinyin4j.format.exception.BadHanyuPinyinOutputFormatCombination;
 import org.apache.commons.lang3.StringUtils;
 
 import java.text.Normalizer;
@@ -24,7 +25,7 @@ public class UrlSlugUtil {
     private static final Pattern WHITESPACE = Pattern.compile("[\\s]");
     private static final Pattern DUPLICATE_DASH = Pattern.compile("-+");
     private static final Pattern ASCII_SEO_TOKEN = Pattern.compile("[a-z0-9]{2,}");
-    private static final int MAX_SLUG_LENGTH = 100;
+    public static final int MAX_SLUG_LENGTH = 100;
 
     /**
      * 生成URL友好的slug
@@ -110,10 +111,7 @@ public class UrlSlugUtil {
         }
 
         StringBuilder pinyin = new StringBuilder();
-        HanyuPinyinOutputFormat format = new HanyuPinyinOutputFormat();
-        format.setCaseType(HanyuPinyinCaseType.LOWERCASE);
-        format.setToneType(HanyuPinyinToneType.WITHOUT_TONE);
-        format.setVCharType(HanyuPinyinVCharType.WITH_V);
+        HanyuPinyinOutputFormat format = pinyinFormat();
 
         char[] chars = chinese.toCharArray();
         for (char c : chars) {
@@ -140,18 +138,63 @@ public class UrlSlugUtil {
     }
 
     /**
-     * 生成唯一的slug(带文章ID后缀)
-     *
-     * @param title     文章标题
-     * @param articleId 文章ID
-     * @return 唯一的slug
+     * 生成文章 Slug 主体。中文保留无声调拼音，其他字符按词拆分。
      */
-    public static String generateUniqueSlug(String title, Long articleId) {
-        String baseSlug = generateSlug(title);
-        if (articleId != null && articleId > 0) {
-            return baseSlug;
+    public static String articleSlugBase(String title) {
+        String text = Normalizer.normalize(StringUtils.defaultString(title), Normalizer.Form.NFKD)
+                .toLowerCase(Locale.ROOT);
+        HanyuPinyinOutputFormat format = pinyinFormat();
+        StringBuilder words = new StringBuilder();
+        for (int offset = 0; offset < text.length() && words.length() < MAX_SLUG_LENGTH; ) {
+            int ch = text.codePointAt(offset);
+            offset += Character.charCount(ch);
+            if ((ch >= 'a' && ch <= 'z') || (ch >= '0' && ch <= '9')) {
+                words.append((char) ch);
+            } else if (Character.UnicodeScript.of(ch) == Character.UnicodeScript.HAN) {
+                appendSeparator(words);
+                if (Character.isBmpCodePoint(ch)) {
+                    try {
+                        String[] readings = PinyinHelper.toHanyuPinyinStringArray((char) ch, format);
+                        if (readings != null && readings.length > 0) {
+                            words.append(readings[0]);
+                        }
+                    } catch (BadHanyuPinyinOutputFormatCombination e) {
+                        throw new IllegalStateException("Invalid article pinyin format", e);
+                    }
+                }
+                appendSeparator(words);
+            } else if (Character.getType(ch) != Character.NON_SPACING_MARK) {
+                appendSeparator(words);
+            }
         }
-        return baseSlug;
+        String base = withSlugSuffix(words.toString(), "");
+        if (base.isEmpty()) {
+            return "article";
+        }
+        return StringUtils.isNumeric(base) ? withSlugSuffix("article-" + base, "") : base;
+    }
+
+    private static HanyuPinyinOutputFormat pinyinFormat() {
+        HanyuPinyinOutputFormat format = new HanyuPinyinOutputFormat();
+        format.setCaseType(HanyuPinyinCaseType.LOWERCASE);
+        format.setToneType(HanyuPinyinToneType.WITHOUT_TONE);
+        format.setVCharType(HanyuPinyinVCharType.WITH_V);
+        return format;
+    }
+
+    private static void appendSeparator(StringBuilder words) {
+        if (words.length() > 0 && words.charAt(words.length() - 1) != '-') {
+            words.append('-');
+        }
+    }
+
+    public static String generateUniqueSlug(String title, Long articleId) {
+        String base = articleSlugBase(title);
+        return articleId == null ? base : withSlugSuffix(base, "-" + articleId);
+    }
+
+    public static String withSlugSuffix(String base, String suffix) {
+        return StringUtils.stripEnd(StringUtils.left(base, MAX_SLUG_LENGTH - suffix.length()), "-") + suffix;
     }
 
     /**

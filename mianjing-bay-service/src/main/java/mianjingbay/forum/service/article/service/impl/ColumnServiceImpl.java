@@ -11,12 +11,12 @@ import mianjingbay.forum.api.model.vo.user.dto.ColumnFootCountDTO;
 import mianjingbay.forum.core.senstive.SensitiveService;
 import mianjingbay.forum.core.util.UrlSlugUtil;
 import mianjingbay.forum.service.article.conveter.ColumnConvert;
-import mianjingbay.forum.service.article.repository.dao.ArticleDao;
 import mianjingbay.forum.service.article.repository.dao.ColumnArticleDao;
 import mianjingbay.forum.service.article.repository.dao.ColumnDao;
 import mianjingbay.forum.service.article.repository.entity.ColumnArticleDO;
 import mianjingbay.forum.service.article.repository.entity.ColumnInfoDO;
 import mianjingbay.forum.service.article.service.ColumnService;
+import mianjingbay.forum.service.article.service.ContentSlugService;
 import mianjingbay.forum.service.sensitive.service.SensitiveBypassService;
 import mianjingbay.forum.service.user.service.UserService;
 import lombok.extern.slf4j.Slf4j;
@@ -37,7 +37,7 @@ public class ColumnServiceImpl implements ColumnService {
     @Autowired
     private ColumnDao columnDao;
     @Autowired
-    private ArticleDao articleDao;
+    private ContentSlugService contentSlugService;
 
     @Autowired
     private ColumnArticleDao columnArticleDao;
@@ -219,28 +219,8 @@ public class ColumnServiceImpl implements ColumnService {
         if (column == null || isValidColumnSlug(column.getUrlSlug())) {
             return column;
         }
-        String urlSlug = generateUniqueColumnSlug(column.getColumnName(), column.getId());
-        ColumnInfoDO update = new ColumnInfoDO();
-        update.setId(column.getId());
-        update.setUrlSlug(urlSlug);
-        columnDao.updateById(update);
-        column.setUrlSlug(urlSlug);
+        column.setUrlSlug(contentSlugService.ensureColumnSlug(column.getId()));
         return column;
-    }
-
-    private String generateUniqueColumnSlug(String columnName, Long columnId) {
-        String baseSlug = UrlSlugUtil.generateSlug(columnName);
-        if (StringUtils.isBlank(baseSlug)) {
-            baseSlug = "column";
-        } else if (StringUtils.isNumeric(baseSlug)) {
-            baseSlug = "column-" + baseSlug;
-        }
-        String slug = baseSlug;
-        int suffix = 2;
-        while (columnDao.existsUrlSlug(slug, columnId) || articleDao.existsUrlSlug(slug, null)) {
-            slug = baseSlug + "-" + suffix++;
-        }
-        return slug;
     }
 
     private boolean isValidColumnSlug(String urlSlug) {

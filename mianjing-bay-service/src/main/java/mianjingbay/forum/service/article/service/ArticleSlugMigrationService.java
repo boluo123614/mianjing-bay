@@ -1,7 +1,6 @@
 package mianjingbay.forum.service.article.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import mianjingbay.forum.core.util.UrlSlugUtil;
 import mianjingbay.forum.service.article.repository.dao.ArticleDao;
 import mianjingbay.forum.service.article.repository.entity.ArticleDO;
 import lombok.extern.slf4j.Slf4j;
@@ -24,6 +23,9 @@ public class ArticleSlugMigrationService {
 
     @Autowired
     private ArticleDao articleDao;
+
+    @Autowired
+    private ContentSlugService contentSlugService;
 
     /**
      * 为所有文章迁移生成slug
@@ -58,32 +60,8 @@ public class ArticleSlugMigrationService {
 
         for (ArticleDO article : articles) {
             try {
-                // 优先使用shortTitle,其次使用title
-                String titleForSlug = StringUtils.isNotBlank(article.getShortTitle())
-                        ? article.getShortTitle()
-                        : article.getTitle();
-
-                if (StringUtils.isBlank(titleForSlug)) {
-                    log.warn("文章 ID={} 标题为空,跳过", article.getId());
-                    failCount++;
-                    continue;
-                }
-
-                String slug = UrlSlugUtil.generateSlug(titleForSlug);
-                article.setUrlSlug(slug);
-
-                articleDao.updateById(article);
+                contentSlugService.fillMissingArticleSlug(article.getId(), null);
                 successCount++;
-
-                if (successCount % 100 == 0) {
-                    log.info("进度: 已处理 {}/{} 篇文章", successCount, articles.size());
-                }
-
-                // 打印前几篇的示例
-                if (successCount <= 5) {
-                    log.info("示例 #{}: 标题=\"{}\" -> slug=\"{}\"", successCount, titleForSlug, slug);
-                }
-
             } catch (Exception e) {
                 log.error("处理文章 ID={} 时发生错误", article.getId(), e);
                 failCount++;
@@ -109,27 +87,10 @@ public class ArticleSlugMigrationService {
      */
     public boolean regenerateSlug(Long articleId) {
         ArticleDO article = articleDao.getById(articleId);
-        if (article == null) {
-            log.warn("文章 ID={} 不存在", articleId);
+        if (article == null || StringUtils.isNotBlank(article.getUrlSlug())) {
             return false;
         }
-
-        String titleForSlug = StringUtils.isNotBlank(article.getShortTitle())
-                ? article.getShortTitle()
-                : article.getTitle();
-
-        if (StringUtils.isBlank(titleForSlug)) {
-            log.warn("文章 ID={} 标题为空", articleId);
-            return false;
-        }
-
-        String oldSlug = article.getUrlSlug();
-        String newSlug = UrlSlugUtil.generateSlug(titleForSlug);
-
-        article.setUrlSlug(newSlug);
-        articleDao.updateById(article);
-
-        log.info("文章 ID={} slug更新: \"{}\" -> \"{}\"", articleId, oldSlug, newSlug);
+        contentSlugService.fillMissingArticleSlug(articleId, null);
         return true;
     }
 

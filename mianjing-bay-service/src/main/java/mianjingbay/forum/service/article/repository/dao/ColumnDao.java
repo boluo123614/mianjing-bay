@@ -99,6 +99,10 @@ public class ColumnDao extends ServiceImpl<ColumnInfoMapper, ColumnInfoDO> {
         return columnArticleMapper.getColumnArticle(columnId, section);
     }
 
+    public ColumnInfoDO getByIdForUpdate(Long columnId) {
+        return lambdaQuery().eq(ColumnInfoDO::getId, columnId).last("FOR UPDATE").one();
+    }
+
     public ColumnInfoDO getByUrlSlug(String urlSlug) {
         return lambdaQuery()
                 .eq(ColumnInfoDO::getUrlSlug, urlSlug)

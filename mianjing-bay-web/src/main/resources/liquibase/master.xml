@@ -9,5 +9,6 @@
     <include file="liquibase/changelog/001_account_compatibility.xml" relativeToChangelogFile="false"/>
     <include file="liquibase/changelog/002_invite_code_uniqueness.xml" relativeToChangelogFile="false"/>
     <include file="liquibase/changelog/003_invite_code_issuance.xml" relativeToChangelogFile="false"/>
+    <include file="liquibase/changelog/004_content_slug_claim.xml" relativeToChangelogFile="false"/>
 
 </databaseChangeLog>

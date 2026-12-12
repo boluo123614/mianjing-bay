@@ -35,6 +35,7 @@ import mianjingbay.forum.service.article.repository.entity.ColumnInfoDO;
 import mianjingbay.forum.service.article.repository.params.SearchColumnArticleParams;
 import mianjingbay.forum.service.article.repository.params.SearchColumnParams;
 import mianjingbay.forum.service.article.service.ColumnSettingService;
+import mianjingbay.forum.service.article.service.ContentSlugService;
 import mianjingbay.forum.service.article.service.SlugGeneratorService;
 import mianjingbay.forum.service.chatai.service.impl.zhipu.ZhipuIntegration;
 import mianjingbay.forum.service.user.service.UserService;
@@ -81,10 +82,14 @@ public class ColumnSettingServiceImpl implements ColumnSettingService {
     @Autowired
     private SlugGeneratorService slugGeneratorService;
 
+    @Autowired
+    private ContentSlugService contentSlugService;
+
     @Autowired(required = false)
     private ZhipuIntegration zhipuIntegration;
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public void saveColumn(ColumnReq req) {
         if (req == null) {
             throw ExceptionUtil.of(StatusEnum.ILLEGAL_ARGUMENTS_MIXED, "教程信息不能为空!");
@@ -95,8 +100,10 @@ public class ColumnSettingServiceImpl implements ColumnSettingService {
         }
         ColumnInfoDO columnInfoDO = columnStructMapper.toDo(req);
         boolean isNewColumn = NumUtil.nullOrZero(req.getColumnId());
-        ColumnInfoDO oldColumn = isNewColumn ? null : columnDao.getById(req.getColumnId());
-        columnInfoDO.setUrlSlug(resolveColumnUrlSlug(req, oldColumn));
+        ColumnInfoDO oldColumn = isNewColumn ? null : columnDao.getByIdForUpdate(req.getColumnId());
+        if (!isNewColumn && oldColumn == null) {
+            throw ExceptionUtil.of(StatusEnum.COLUMN_NOT_EXISTS, req.getColumnId());
+        }
         if (req.getFreeStartTime() <= 0) {
             // 兼容日期数据
             columnInfoDO.setFreeStartTime(new Date(1000));
@@ -106,9 +113,19 @@ public class ColumnSettingServiceImpl implements ColumnSettingService {
         }
 
         if (isNewColumn) {
-            columnDao.save(columnInfoDO);
+            columnInfoDO.setUrlSlug("");
+            if (!columnDao.save(columnInfoDO) || columnInfoDO.getId() == null) {
+                throw new IllegalStateException("Could not insert column");
+            }
+            ColumnInfoDO update = new ColumnInfoDO();
+            update.setId(columnInfoDO.getId());
+            update.setUrlSlug(resolveColumnUrlSlug(req, null, columnInfoDO.getId()));
+            if (!columnDao.updateById(update)) {
+                throw new IllegalStateException("Could not assign column slug");
+            }
         } else {
             columnInfoDO.setId(req.getColumnId());
+            columnInfoDO.setUrlSlug(resolveColumnUrlSlug(req, oldColumn, req.getColumnId()));
 
             // 查询修改前的专栏状态
             boolean wasOffline = oldColumn != null && oldColumn.getState() == 0;
@@ -337,30 +354,22 @@ public class ColumnSettingServiceImpl implements ColumnSettingService {
         return slug;
     }
 
-    private String resolveColumnUrlSlug(ColumnReq req, ColumnInfoDO oldColumn) {
-        String inputSlug = StringUtils.isNotBlank(req.getUrlSlug()) ? UrlSlugUtil.generateSlug(req.getUrlSlug()) : null;
-        if (isValidColumnSlug(inputSlug)) {
-            return generateUniqueColumnSlug(inputSlug, req.getColumnId(), true);
+    private String resolveColumnUrlSlug(ColumnReq req, ColumnInfoDO oldColumn, Long columnId) {
+        String stored = oldColumn == null ? null : oldColumn.getUrlSlug();
+        String input = StringUtils.trimToNull(req.getUrlSlug());
+        // 原有专栏地址保持原样，包括历史上已经共用的地址。
+        if (StringUtils.isNotBlank(stored) && (input == null || input.equals(stored))) {
+            return stored;
         }
-        if (oldColumn != null && isValidColumnSlug(oldColumn.getUrlSlug())) {
-            return oldColumn.getUrlSlug();
+        String candidate = input == null ? null : UrlSlugUtil.generateSlug(input);
+        if (isValidColumnSlug(candidate)) {
+            return candidate.equals(stored) ? stored : contentSlugService.assignColumnSlug(candidate, columnId);
         }
-        return generateUniqueColumnSlug(UrlSlugUtil.generateSlug(req.getColumn()), req.getColumnId(), false);
-    }
-
-    private String generateUniqueColumnSlug(String baseSlug, Long columnId, boolean allowArticleConflict) {
-        if (StringUtils.isBlank(baseSlug)) {
-            baseSlug = UrlSlugUtil.generateSlug("column");
+        if (isValidColumnSlug(stored)) {
+            return stored;
         }
-        if (StringUtils.isNumeric(baseSlug)) {
-            baseSlug = "column-" + baseSlug;
-        }
-        String slug = baseSlug;
-        int suffix = 2;
-        while (columnDao.existsUrlSlug(slug, columnId) || (!allowArticleConflict && articleDao.existsUrlSlug(slug, null))) {
-            slug = baseSlug + "-" + suffix++;
-        }
-        return slug;
+        String base = UrlSlugUtil.generateSlug(req.getColumn());
+        return contentSlugService.assignColumnSlug(StringUtils.defaultIfBlank(base, "column"), columnId);
     }
 
     private boolean isValidColumnSlug(String urlSlug) {

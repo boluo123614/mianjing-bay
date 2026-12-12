@@ -16,18 +16,16 @@ import mianjingbay.forum.api.model.vo.article.dto.ArticleSearchSnippetDTO;
 import mianjingbay.forum.api.model.vo.constants.StatusEnum;
 import mianjingbay.forum.core.util.SpringUtil;
 import mianjingbay.forum.core.util.NumUtil;
-import mianjingbay.forum.core.util.UrlSlugUtil;
 import mianjingbay.forum.service.article.conveter.ArticleStructMapper;
 import mianjingbay.forum.service.article.repository.dao.ArticleDao;
 import mianjingbay.forum.service.article.repository.dao.ColumnArticleDao;
-import mianjingbay.forum.service.article.repository.dao.ColumnDao;
 import mianjingbay.forum.service.article.repository.entity.ArticleDO;
 import mianjingbay.forum.service.article.repository.entity.ArticleSearchDocumentDTO;
 import mianjingbay.forum.service.article.repository.entity.ColumnArticleDO;
 import mianjingbay.forum.service.article.repository.params.SearchArticleParams;
 import mianjingbay.forum.service.article.service.ArticleSettingService;
 import mianjingbay.forum.service.article.service.ColumnSettingService;
-import mianjingbay.forum.service.article.service.SlugGeneratorService;
+import mianjingbay.forum.service.article.service.ContentSlugService;
 import mianjingbay.forum.service.article.service.search.ArticleSearchResult;
 import mianjingbay.forum.service.article.service.search.ArticleSearchService;
 import lombok.extern.slf4j.Slf4j;
@@ -40,7 +38,6 @@ import org.springframework.util.CollectionUtils;
 
 import java.util.Collections;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.function.Consumer;
@@ -64,18 +61,16 @@ public class ArticleSettingServiceImpl implements ArticleSettingService {
     private ColumnArticleDao columnArticleDao;
 
     @Autowired
-    private ColumnDao columnDao;
-
-    @Autowired
     private ColumnSettingService columnSettingService;
 
     @Autowired
-    private SlugGeneratorService slugGeneratorService;
+    private ContentSlugService contentSlugService;
 
     @Autowired
     private ArticleSearchService articleSearchService;
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     @CacheEvict(key = "'sideBar_' + #req.articleId", cacheManager = "caffeineCacheManager", cacheNames = "article")
     public void updateArticle(ArticlePostReq req) {
         if (req.getStatus() != PushStatusEnum.OFFLINE.getCode()
@@ -83,10 +78,11 @@ public class ArticleSettingServiceImpl implements ArticleSettingService {
                 && req.getStatus() != PushStatusEnum.REVIEW.getCode()) {
             throw ExceptionUtil.of(StatusEnum.ILLEGAL_ARGUMENTS_MIXED, "发布状态不合法!");
         }
-        ArticleDO article = articleDao.getById(req.getArticleId());
+        ArticleDO article = articleDao.getByIdForUpdate(req.getArticleId());
         if (article == null) {
             throw ExceptionUtil.of(StatusEnum.RECORDS_NOT_EXISTS, "文章不存在!");
         }
+        contentSlugService.requireUnchangedArticleSlug(article.getUrlSlug(), req.getUrlSlug());
 
         if (StringUtils.isNotBlank(req.getTitle())) {
             article.setTitle(req.getTitle());
@@ -94,10 +90,6 @@ public class ArticleSettingServiceImpl implements ArticleSettingService {
         if (StringUtils.isNotBlank(req.getShortTitle())) {
             article.setShortTitle(req.getShortTitle());
         }
-        if (req.getUrlSlug() != null) {
-            article.setUrlSlug(resolveArticleUrlSlug(req, article));
-        }
-
         ArticleEventEnum operateEvent = null;
         if (req.getStatus() != null) {
             article.setStatus(req.getStatus());
@@ -119,18 +111,14 @@ public class ArticleSettingServiceImpl implements ArticleSettingService {
 
     @Override
     public String generateUrlSlug(AiSlugGenerateReq req) {
-        String titleForSlug = StringUtils.defaultIfBlank(req.getShortTitle(), req.getTitle());
-        if (StringUtils.isBlank(titleForSlug)) {
-            throw ExceptionUtil.of(StatusEnum.ILLEGAL_ARGUMENTS_MIXED, "标题不能为空!");
+        if (!NumUtil.nullOrZero(req.getArticleId())) {
+            ArticleDO article = articleDao.getById(req.getArticleId());
+            if (article != null && StringUtils.isNotBlank(article.getUrlSlug())) {
+                return article.getUrlSlug();
+            }
         }
-        String baseSlug;
-        try {
-            baseSlug = slugGeneratorService.generateSlugWithAI(titleForSlug, req.getColumnUrlSlug());
-        } catch (Exception e) {
-            log.warn("AI生成文章slug失败: title={}", titleForSlug, e);
-            throw ExceptionUtil.of(StatusEnum.UNEXPECT_ERROR, "AI生成文章slug失败: " + e.getMessage());
-        }
-        return generateUniqueArticleSlug(baseSlug, req.getArticleId());
+        String title = StringUtils.defaultIfBlank(req.getShortTitle(), req.getTitle());
+        return contentSlugService.suggestArticleSlug(title, req.getArticleId());
     }
 
     @Override
@@ -138,9 +126,8 @@ public class ArticleSettingServiceImpl implements ArticleSettingService {
         if (req == null || NumUtil.nullOrZero(req.getArticleId())) {
             throw ExceptionUtil.of(StatusEnum.ILLEGAL_ARGUMENTS_MIXED, "文章ID不能为空!");
         }
-        ArticleDO article = articleDao.getById(req.getArticleId());
-        if (article == null) {
-            throw ExceptionUtil.of(StatusEnum.RECORDS_NOT_EXISTS, "文章不存在!");
+        if (StringUtils.isBlank(req.getUrlSlug())) {
+            throw ExceptionUtil.of(StatusEnum.ILLEGAL_ARGUMENTS_MIXED, "文章 Slug 不能为空");
         }
         if (!NumUtil.nullOrZero(req.getColumnId())) {
             ColumnArticleDO relation = columnArticleDao.selectColumnArticle(req.getColumnId(), req.getArticleId());
@@ -148,52 +135,9 @@ public class ArticleSettingServiceImpl implements ArticleSettingService {
                 throw ExceptionUtil.of(StatusEnum.ILLEGAL_ARGUMENTS_MIXED, "文章不属于当前教程!");
             }
         }
-
-        String normalizedSlug = UrlSlugUtil.generateSlug(req.getUrlSlug());
-        if (!isValidArticleSlug(normalizedSlug)) {
-            throw ExceptionUtil.of(StatusEnum.ILLEGAL_ARGUMENTS_MIXED, "文章slug只能包含小写字母、数字和连字符，且不能是纯数字!");
-        }
-        String finalSlug = generateUniqueArticleSlug(normalizedSlug, req.getArticleId());
-        ArticleDO update = new ArticleDO();
-        update.setId(req.getArticleId());
-        update.setUrlSlug(finalSlug);
-        articleDao.updateById(update);
+        String slug = contentSlugService.fillMissingArticleSlug(req.getArticleId(), req.getUrlSlug());
         articleSearchService.syncArticle(req.getArticleId());
-        return finalSlug;
-    }
-
-    private String resolveArticleUrlSlug(ArticlePostReq req, ArticleDO article) {
-        String inputSlug = StringUtils.trimToNull(req.getUrlSlug());
-        if (inputSlug != null) {
-            String normalizedSlug = inputSlug.toLowerCase(Locale.ENGLISH);
-            if (!isValidArticleSlug(normalizedSlug)) {
-                throw ExceptionUtil.of(StatusEnum.ILLEGAL_ARGUMENTS_MIXED, "文章slug只能包含小写字母、数字和连字符，且不能是纯数字!");
-            }
-            return generateUniqueArticleSlug(normalizedSlug, req.getArticleId());
-        }
-
-        String titleForSlug = StringUtils.defaultIfBlank(req.getShortTitle(), req.getTitle());
-        titleForSlug = StringUtils.defaultIfBlank(titleForSlug, StringUtils.defaultIfBlank(article.getShortTitle(), article.getTitle()));
-        return generateUniqueArticleSlug(UrlSlugUtil.generateSlug(titleForSlug), req.getArticleId());
-    }
-
-    private String generateUniqueArticleSlug(String baseSlug, Long articleId) {
-        if (StringUtils.isBlank(baseSlug)) {
-            baseSlug = "article";
-        }
-        if (StringUtils.isNumeric(baseSlug)) {
-            baseSlug = "article-" + baseSlug;
-        }
-        String slug = baseSlug;
-        int suffix = 2;
-        while (articleDao.existsUrlSlug(slug, articleId) || columnDao.existsUrlSlug(slug, null)) {
-            slug = baseSlug + "-" + suffix++;
-        }
         return slug;
-    }
-
-    private boolean isValidArticleSlug(String urlSlug) {
-        return StringUtils.isNotBlank(urlSlug) && UrlSlugUtil.isValidSlug(urlSlug) && !StringUtils.isNumeric(urlSlug);
     }
 
     @Override

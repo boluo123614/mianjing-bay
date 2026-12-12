@@ -18,7 +18,7 @@
 1. 创建独立本地 MySQL 和 Redis 实例。使用新的 MySQL 库（默认 mianjing_bay），为开发账号配置必要权限。
 2. 在运行环境中设置 PAICODING_DB_USERNAME、PAICODING_DB_PASSWORD 以及独立生成的 PAICODING_JWT_SECRET 和 PAICODING_PASSWORD_SALT。密码盐须与测试数据库一起保存，已有账号的数据库不要直接更换。其他中间件和第三方服务按 [.env.example](.env.example) 按需配置。示例文件只用于列出变量，运行时请通过系统或 IDE 注入，切勿填入后提交。
 3. 在根目录执行 mvn -Pdev -pl mianjing-bay-web -am -DskipTests compile。在 IDE 中用 Java 8 启动 mianjingbay.forum.web.MianjingBayApplication。
-4. 在实际监听端口打开 /doc.html 进行接口调试。公开种子不附带原站账号和文章。普通用户可从登录弹窗选择「注册账号」，使用用户名和密码注册。已有知识星球账号仍可使用原入口登录或绑定。未启用 DeepSeek 时，发布文章请显式填写 urlSlug，以小写字母、数字和连字符组成，并避免纯数字。
+4. 在实际监听端口打开 /doc.html 进行接口调试。公开种子不附带原站账号和文章。普通用户可从登录弹窗选择「注册账号」，使用用户名和密码注册。已有知识星球账号仍可使用原入口登录或绑定。文章发布无需配置 DeepSeek。新文章可将 Slug 留空，由站点按标题自动分配；也可填写小写字母、数字和连字符组成的地址。编辑保留已有文章地址。详见 [文章发布与 URL 规则](docs/article-publishing.md)。
 
 部署时通过 MIANJING_BAY_SITE_URL 设置公开站点地址，供 canonical、Sitemap 和 robots.txt 使用。静态资源默认由应用提供。使用订阅号微信登录时，可通过 MIANJING_BAY_WX_LOGIN_QR_URL 提供本站公众号二维码。
 

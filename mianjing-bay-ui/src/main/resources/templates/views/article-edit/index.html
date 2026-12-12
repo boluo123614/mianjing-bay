@@ -82,6 +82,17 @@
         </button>
       </div>
       <div class="modal-body">
+        <div class="form-group">
+          <label class="form-label" for="articleSlug">文章地址 Slug</label>
+          <input id="articleSlug" type="text" class="form-control" maxlength="100"
+                 aria-describedby="articleSlugHelp" autocomplete="off" spellcheck="false"
+                 th:value="${vo.article == null ? '' : vo.article.urlSlug}"
+                 th:readonly="${vo.article != null}" />
+          <small id="articleSlugHelp" class="form-hint"
+                 th:text="${vo.article == null ? '留空时根据标题自动生成。也可以输入小写字母、数字和连字符。' : '文章保存后保留原地址。'}">
+            留空时根据标题自动生成。
+          </small>
+        </div>
         <div class="edit-sort-wrap form-group category required">
           <label class="form-label">分类:</label>
           <div class="form-selectgroup">
@@ -1096,18 +1107,17 @@
       }
     }
 
+    if (!articleId) {
+      options.urlSlug = $('#articleSlug').val().trim();
+    }
+
     let params = $.extend( {}, defaults, options );
-    console.log(params);
 
     post("/article/api/post", params, function (data) {
-      console.log("返回结果:", data)
-      // data现在是一个对象,包含articleId和urlSlug
-      if (data.urlSlug && data.urlSlug.length > 0) {
-        // 直接跳到规范的 slug 短地址，避免经 /article/detail/{id}/{slug} 多一次 301
-        window.location.href = "/" + data.urlSlug
+      if (action === "save") {
+        window.location.href = "/article/edit?articleId=" + data.articleId;
       } else {
-        // 兼容没有slug的情况(理论上不应该发生)
-        window.location.href = "/article/detail/" + data.articleId
+        window.location.href = data.urlSlug ? "/" + data.urlSlug : "/article/detail/" + data.articleId;
       }
     })
   }

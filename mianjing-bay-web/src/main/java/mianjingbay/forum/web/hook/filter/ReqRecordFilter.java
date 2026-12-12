@@ -296,14 +296,14 @@ public class ReqRecordFilter implements Filter {
 
     private boolean isStaticURI(HttpServletRequest request) {
         return request == null
-                || request.getRequestURI().endsWith("css")
-                || request.getRequestURI().endsWith("js")
-                || request.getRequestURI().endsWith("png")
-                || request.getRequestURI().endsWith("ico")
-                || request.getRequestURI().endsWith("gif")
-                || request.getRequestURI().endsWith("svg")
-                || request.getRequestURI().endsWith("min.js.map")
-                || request.getRequestURI().endsWith("min.css.map");
+                || request.getRequestURI().endsWith(".css")
+                || request.getRequestURI().endsWith(".js")
+                || request.getRequestURI().endsWith(".png")
+                || request.getRequestURI().endsWith(".ico")
+                || request.getRequestURI().endsWith(".gif")
+                || request.getRequestURI().endsWith(".svg")
+                || request.getRequestURI().endsWith(".min.js.map")
+                || request.getRequestURI().endsWith(".min.css.map");
     }
 
     private static class NamedDaemonThreadFactory implements ThreadFactory {
