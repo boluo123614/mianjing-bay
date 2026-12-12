@@ -44,6 +44,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
 @Slf4j
 @Component
 public class DynamicConfigContainer implements EnvironmentAware, ApplicationContextAware, CommandLineRunner, ApplicationListener<ContextClosedEvent> {
+    public static final String DATABASE_PROPERTY_SOURCE = "dbConfig";
+
     private ScheduledExecutorService refreshScheduler;
     private final AtomicBoolean stopped = new AtomicBoolean(false);
     private final AtomicBoolean refreshTaskRegistered = new AtomicBoolean(false);
@@ -76,7 +78,7 @@ public class DynamicConfigContainer implements EnvironmentAware, ApplicationCont
     @PostConstruct
     public void init() {
         cache = Maps.newHashMap();
-        bindBeansFromLocalCache("dbConfig", cache);
+        bindBeansFromLocalCache(DATABASE_PROPERTY_SOURCE, cache);
     }
 
     /**

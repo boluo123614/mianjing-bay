@@ -8,19 +8,27 @@ import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import mianjingbay.forum.api.model.enums.YesOrNoEnum;
 import mianjingbay.forum.api.model.enums.user.StarSourceEnum;
 import mianjingbay.forum.api.model.enums.user.UserAiStrategyEnum;
+import mianjingbay.forum.api.model.exception.ExceptionUtil;
 import mianjingbay.forum.api.model.vo.PageParam;
+import mianjingbay.forum.api.model.vo.constants.StatusEnum;
 import mianjingbay.forum.api.model.vo.user.dto.ZsxqUserInfoDTO;
 import mianjingbay.forum.service.user.converter.UserAiConverter;
 import mianjingbay.forum.service.user.repository.entity.UserAiDO;
 import mianjingbay.forum.service.user.repository.entity.UserDO;
 import mianjingbay.forum.service.user.repository.mapper.UserAiMapper;
 import mianjingbay.forum.service.user.repository.params.SearchZsxqWhiteParams;
+import mianjingbay.forum.service.user.service.help.InviteCodeGenerator;
+import mianjingbay.forum.service.user.service.help.InviteRedemptionPolicy;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 
 import javax.annotation.Resource;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
+import java.util.Objects;
 import java.util.stream.Collectors;
 
 /**
@@ -29,12 +37,20 @@ import java.util.stream.Collectors;
  */
 @Repository
 public class UserAiDao extends ServiceImpl<UserAiMapper, UserAiDO> {
+    private static final String INVITE_CODE_UNIQUE_KEY = "uk_user_ai_invite_code";
+    private static final int INVITE_CODE_ATTEMPTS = 5;
 
     @Resource
     private UserAiMapper userAiMapper;
 
     @Resource
     private UserDao userDao;
+
+    @Resource
+    private InviteCodeGenerator inviteCodeGenerator;
+
+    @Resource
+    private InviteRedemptionPolicy inviteRedemptionPolicy;
 
     /**
      * 根据星球编号反查用户
@@ -52,11 +68,20 @@ public class UserAiDao extends ServiceImpl<UserAiMapper, UserAiDO> {
     }
 
     public UserAiDO getByUserId(Long userId) {
-        LambdaQueryWrapper<UserAiDO> queryUserAi = Wrappers.lambdaQuery();
+        return userAiMapper.selectOne(activeAccountQuery(userId));
+    }
 
-        queryUserAi.eq(UserAiDO::getUserId, userId)
+    @Transactional(propagation = Propagation.MANDATORY)
+    public UserAiDO getByUserIdForUpdate(Long userId) {
+        // user_ai 可能尚无记录，以 user 主键行串行化同一账号的首次初始化。
+        userDao.lockUserAccount(userId);
+        return userAiMapper.selectOne(activeAccountQuery(userId).last("FOR UPDATE"));
+    }
+
+    private LambdaQueryWrapper<UserAiDO> activeAccountQuery(Long userId) {
+        return Wrappers.<UserAiDO>lambdaQuery()
+                .eq(UserAiDO::getUserId, userId)
                 .eq(UserAiDO::getDeleted, YesOrNoEnum.NO.getCode());
-        return userAiMapper.selectOne(queryUserAi);
     }
 
     public List<UserAiDO> getByUserIds(Collection<Long> userIds) {
@@ -88,63 +113,80 @@ public class UserAiDao extends ServiceImpl<UserAiMapper, UserAiDO> {
      *
      * @param userId
      */
+    @Transactional(rollbackFor = Exception.class)
     public UserAiDO getOrInitAiInfo(Long userId) {
         UserAiDO ai = getByUserId(userId);
         if (ai != null) {
             return ai;
         }
 
+        ai = getByUserIdForUpdate(userId);
+        if (ai != null) {
+            return ai;
+        }
         // 当不存在时，初始化一个
         ai = UserAiConverter.initAi(userId);
         saveOrUpdateAiBindInfo(ai);
         return ai;
     }
 
-    /**
-     * 根据邀请码，查找对应的邀请人
-     *
-     * @param inviteCode 邀请码
-     * @return
-     */
-    public UserAiDO getByInviteCode(String inviteCode) {
-        LambdaQueryWrapper<UserAiDO> queryUserAi = Wrappers.lambdaQuery();
-
-        queryUserAi.eq(UserAiDO::getInviteCode, inviteCode)
-                .eq(UserAiDO::getDeleted, YesOrNoEnum.NO.getCode());
-        return userAiMapper.selectOne(queryUserAi);
+    public void checkInvitationCode(String code) {
+        findRedeemableInviter(code, false);
     }
 
-    /**
-     * 更新用户的邀请人数
-     *
-     * @param id
-     * @param incr
-     */
-    private void updateInviteCnt(Long id, int incr) {
-        LambdaUpdateWrapper<UserAiDO> updateWrapper = new LambdaUpdateWrapper<>();
-        updateWrapper.eq(UserAiDO::getId, id).setSql("invite_num = invite_num + " + incr);
-        userAiMapper.update(null, updateWrapper);
+    private UserAiDO findRedeemableInviter(String code, boolean lock) {
+        if (code == null || code.isEmpty()) {
+            return null;
+        }
+        if (!inviteRedemptionPolicy.isEnabled()) {
+            throw ExceptionUtil.of(StatusEnum.ILLEGAL_ARGUMENTS_MIXED, "邀请码兑换暂不可用");
+        }
+        if (!InviteCodeGenerator.hasRandomFormat(code)) {
+            throw ExceptionUtil.of(StatusEnum.ILLEGAL_ARGUMENTS_MIXED, "邀请码已失效或格式无效");
+        }
+
+        LambdaQueryWrapper<UserAiDO> query = Wrappers.<UserAiDO>lambdaQuery()
+                .eq(UserAiDO::getInviteCode, code)
+                .eq(UserAiDO::getDeleted, YesOrNoEnum.NO.getCode())
+                .exists("SELECT 1 FROM user_ai_invite_issuance AS issued "
+                        + "WHERE issued.user_ai_id = user_ai.id "
+                        + "AND issued.code_digest = UNHEX(SHA2(user_ai.invite_code, 256))")
+                .last(lock, "FOR UPDATE");
+        UserAiDO inviter = userAiMapper.selectOne(query);
+        // MySQL 的索引排序规则可能忽略大小写，兑换必须与库中的字节完全一致。
+        if (inviter == null || !code.equals(inviter.getInviteCode())) {
+            throw ExceptionUtil.of(StatusEnum.ILLEGAL_ARGUMENTS_MIXED, "邀请码无效或已失效");
+        }
+        return inviter;
     }
 
+    @Transactional(rollbackFor = Exception.class)
     public void saveOrUpdateAiBindInfo(UserAiDO ai) {
         saveOrUpdateAiBindInfo(ai, null);
     }
 
-    /**
-     * 更新userAi绑定信息
-     *
-     * @param ai
-     * @param inviteCode
-     */
+    @Transactional(rollbackFor = Exception.class)
     public void saveOrUpdateAiBindInfo(UserAiDO ai, String inviteCode) {
-        int strategy = ai.getStrategy();
-        if (StringUtils.isNotBlank(inviteCode)) {
-            // todo 待支持更新邀请绑定
-            // 对于绑定邀请码的用户，需要将邀请他的用户找出来，计数 + 1
-            UserAiDO inviteUser = getByInviteCode(inviteCode);
-            if (inviteUser != null) {
-                ai.setInviterUserId(inviteUser.getUserId());
-                updateInviteCnt(inviteUser.getId(), 1);
+        // 对已有账号以当前数据库行作为依据，防止过期 ORM 对象覆盖邀请关系和策略。
+        UserAiDO current = ai.getId() == null ? null : getByUserIdForUpdate(ai.getUserId());
+        if (ai.getId() != null && (current == null || !ai.getId().equals(current.getId()))) {
+            throw new IllegalStateException("Active AI account changed before binding");
+        }
+
+        UserAiDO inviter = findRedeemableInviter(inviteCode, true);
+        long boundInviter = current == null ? 0L : current.getInviterUserId();
+        boolean firstBinding = false;
+        int strategy = current == null ? ai.getStrategy() : current.getStrategy();
+        if (inviter != null) {
+            if (Objects.equals(ai.getUserId(), inviter.getUserId())) {
+                throw ExceptionUtil.of(StatusEnum.ILLEGAL_ARGUMENTS_MIXED, "不能使用自己的邀请码");
+            }
+            if (boundInviter != 0 && boundInviter != inviter.getUserId()) {
+                throw ExceptionUtil.of(StatusEnum.ILLEGAL_ARGUMENTS_MIXED, "已绑定邀请人，不能更换");
+            }
+            firstBinding = boundInviter == 0;
+            if (firstBinding) {
+                boundInviter = inviter.getUserId();
                 strategy = UserAiStrategyEnum.INVITE_USER.updateCondition(strategy);
             }
         }
@@ -169,8 +211,58 @@ public class UserAiDao extends ServiceImpl<UserAiMapper, UserAiDO> {
             }
         }
 
-        ai.setStrategy(strategy);
-        this.saveOrUpdate(ai);
+        ai.setStrategy(strategy).setInviterUserId(boundInviter);
+        if (current == null) {
+            insertWithInviteCode(ai);
+        } else {
+            LambdaUpdateWrapper<UserAiDO> update = Wrappers.<UserAiDO>lambdaUpdate()
+                    .eq(UserAiDO::getId, current.getId())
+                    .eq(UserAiDO::getDeleted, YesOrNoEnum.NO.getCode())
+                    .eq(firstBinding, UserAiDO::getInviterUserId, 0L)
+                    .set(firstBinding, UserAiDO::getInviterUserId, boundInviter)
+                    .set(UserAiDO::getStrategy, strategy);
+            int changed = userAiMapper.update(ai, update);
+            if (firstBinding && changed != 1) {
+                throw new IllegalStateException("Invitation binding was not persisted");
+            }
+        }
+        if (firstBinding) {
+            int credited = userAiMapper.update(null, Wrappers.<UserAiDO>lambdaUpdate()
+                    .eq(UserAiDO::getId, inviter.getId())
+                    .eq(UserAiDO::getDeleted, YesOrNoEnum.NO.getCode())
+                    .setSql("invite_num = invite_num + 1"));
+            if (credited != 1) {
+                throw new IllegalStateException("Invitation credit was not persisted");
+            }
+        }
+    }
+
+    private void insertWithInviteCode(UserAiDO ai) {
+        for (int attempt = 0; attempt < INVITE_CODE_ATTEMPTS; attempt++) {
+            ai.setInviteCode(inviteCodeGenerator.generate());
+            try {
+                if (userAiMapper.insert(ai) != 1) {
+                    throw new IllegalStateException("AI account was not inserted");
+                }
+            } catch (DuplicateKeyException conflict) {
+                String detail = conflict.getMostSpecificCause().getMessage();
+                if (detail == null || !detail.contains(INVITE_CODE_UNIQUE_KEY)) {
+                    throw conflict;
+                }
+                continue;
+            }
+            if (userAiMapper.recordInviteIssuance(ai.getId(), ai.getInviteCode()) != 1) {
+                throw new IllegalStateException("Invitation issuance was not persisted");
+            }
+            return;
+        }
+        throw new IllegalStateException("Could not allocate a unique invitation code");
+    }
+
+    public void resetMembershipKeepingInvitations(UserAiDO ai) {
+        userAiMapper.update(ai, Wrappers.<UserAiDO>lambdaUpdate()
+                .eq(UserAiDO::getId, ai.getId())
+                .setSql("strategy = strategy & " + UserAiStrategyEnum.INVITE_USER.getCondition()));
     }
 
     public List<ZsxqUserInfoDTO> listZsxqUsersByParams(SearchZsxqWhiteParams params) {

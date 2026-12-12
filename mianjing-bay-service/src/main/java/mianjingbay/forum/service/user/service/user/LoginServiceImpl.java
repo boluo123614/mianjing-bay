@@ -148,15 +148,21 @@ public class LoginServiceImpl implements LoginService {
 
 
     /**
-     * 用户名密码方式登录，若用户不存在，则进行注册
+     * 注册普通账号，或沿用原有的知识星球注册和绑定流程。
      *
      * @param loginReq 登录信息
      * @return
      */
     @Override
     public String registerByUserPwd(UserPwdLoginReq loginReq) {
-        // 1. 前置校验
-        registerPreCheck(loginReq);
+        if (StringUtils.isBlank(loginReq.getUsername()) || StringUtils.isBlank(loginReq.getPassword())) {
+            throw ExceptionUtil.of(StatusEnum.USER_PWD_ERROR);
+        }
+        userAiDao.checkInvitationCode(loginReq.getInvitationCode());
+        if (StringUtils.isBlank(loginReq.getStarNumber())) {
+            return registerOrdinaryUser(loginReq);
+        }
+        checkStarBinding(loginReq);
 
         // 2. 判断当前用户是否登录，若已经登录，则直接走绑定流程
         Long userId = ReqInfoContext.getReqInfo().getUserId();
@@ -191,32 +197,34 @@ public class LoginServiceImpl implements LoginService {
     }
 
 
-    /**
-     * 注册前置校验
-     *
-     * @param loginReq
-     */
-    private void registerPreCheck(UserPwdLoginReq loginReq) {
-        if (StringUtils.isBlank(loginReq.getUsername()) || StringUtils.isBlank(loginReq.getPassword())) {
-            throw ExceptionUtil.of(StatusEnum.USER_PWD_ERROR);
+    private String registerOrdinaryUser(UserPwdLoginReq request) {
+        ReqInfoContext.ReqInfo reqInfo = ReqInfoContext.getReqInfo();
+        if (reqInfo.getUserId() != null) {
+            throw ExceptionUtil.of(StatusEnum.ILLEGAL_ARGUMENTS_MIXED, "请退出当前账号后再注册");
         }
 
-        String starNumber = loginReq.getStarNumber();
-        // 若传了星球信息，首先进行校验
-        if (StringUtils.isNotBlank(starNumber)) {
-            // 格式化星球编号
-            starNumber = StarNumberUtil.formatStarNumber(starNumber);
-            loginReq.setStarNumber(starNumber);
-
-            if (Boolean.FALSE.equals(starNumberHelper.checkStarNumber(starNumber))) {
-                // 星球编号校验不通过，直接抛异常
-                throw ExceptionUtil.of(StatusEnum.USER_STAR_NOT_EXISTS, "星球编号=" + starNumber);
-            }
-        } else {
-            throw ExceptionUtil.of(StatusEnum.USER_STAR_EMPTY);
+        String username = request.getUsername();
+        if (username.codePointCount(0, username.length()) > 50) {
+            throw ExceptionUtil.of(StatusEnum.ILLEGAL_ARGUMENTS_MIXED, "用户名最多 50 个字符");
         }
 
-        UserAiDO userAi = userAiDao.getByStarNumber(loginReq.getStarNumber());
+        // 普通注册只接受凭据和邀请码，第三方身份由对应的登录流程设置。
+        UserPwdLoginReq registration = new UserPwdLoginReq()
+                .setUsername(username)
+                .setPassword(request.getPassword())
+                .setInvitationCode(request.getInvitationCode());
+        Long userId = registerService.registerByUserNameAndPassword(registration);
+        reqInfo.setUserId(userId);
+        return userSessionHelper.genSession(userId, username, LoginTypeEnum.USER_PWD.getType());
+    }
+
+    private void checkStarBinding(UserPwdLoginReq loginReq) {
+        String starNumber = StarNumberUtil.formatStarNumber(loginReq.getStarNumber());
+        loginReq.setStarNumber(starNumber);
+        if (Boolean.FALSE.equals(starNumberHelper.checkStarNumber(starNumber))) {
+            throw ExceptionUtil.of(StatusEnum.USER_STAR_NOT_EXISTS, "星球编号=" + starNumber);
+        }
+        UserAiDO userAi = userAiDao.getByStarNumber(starNumber);
         if (userAi != null) {
             Long currentUserId = ReqInfoContext.getReqInfo().getUserId();
             
@@ -225,12 +233,6 @@ public class LoginServiceImpl implements LoginService {
             }
             
             throw ExceptionUtil.of(StatusEnum.USER_STAR_REPEAT, loginReq.getStarNumber());
-        }
-
-        String invitationCode = loginReq.getInvitationCode();
-        if (StringUtils.isNotBlank(invitationCode) && userAiDao.getByInviteCode(invitationCode) == null) {
-            // 填写的邀请码不对, 找不到对应的用户
-            throw ExceptionUtil.of(StatusEnum.UNEXPECT_ERROR, "非法的邀请码【" + starNumber + "】");
         }
     }
 

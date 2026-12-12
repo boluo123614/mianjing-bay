@@ -6,5 +6,8 @@
     http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-3.5.xsd">
 
     <include file="liquibase/changelog/000_initial_schema.xml" relativeToChangelogFile="false"/>
+    <include file="liquibase/changelog/001_account_compatibility.xml" relativeToChangelogFile="false"/>
+    <include file="liquibase/changelog/002_invite_code_uniqueness.xml" relativeToChangelogFile="false"/>
+    <include file="liquibase/changelog/003_invite_code_issuance.xml" relativeToChangelogFile="false"/>
 
 </databaseChangeLog>

@@ -67,7 +67,7 @@ public class SessionUtil {
         if (StringUtils.isNotBlank(domain)) {
             if (EnvUtil.isPro() && "127.0.0.1".equals(domain)) {
                 // 说明：对于使用nginx进行转发的场景，需要设置： proxy_set_header X-Forwarded-Host $host; 否则会导致这里拿到的host为 127.0.0.1
-                log.info("登录的来源：{}", ReqInfoContext.getReqInfo());
+                log.info("Cookie domain fallback applied for local upstream address");
                 domain = "paicoding.com";
             }
             cookie.setDomain(domain);

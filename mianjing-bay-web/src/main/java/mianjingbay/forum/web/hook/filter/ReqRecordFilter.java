@@ -88,17 +88,24 @@ public class ReqRecordFilter implements Filter {
     @Override
     public void doFilter(ServletRequest servletRequest, ServletResponse servletResponse, FilterChain filterChain) throws IOException, ServletException {
         long start = System.currentTimeMillis();
-        HttpServletRequest request = null;
+        HttpServletRequest request = (HttpServletRequest) servletRequest;
         StopWatch stopWatch = new StopWatch("请求耗时");
         try {
             stopWatch.start("请求参数构建");
-            request = this.initReqInfo((HttpServletRequest) servletRequest, (HttpServletResponse) servletResponse);
+            request = this.initReqInfo(request, (HttpServletResponse) servletResponse);
             stopWatch.stop();
             stopWatch.start("cors");
             CrossUtil.buildCors(request, (HttpServletResponse) servletResponse);
             stopWatch.stop();
             stopWatch.start("业务执行");
             filterChain.doFilter(request, servletResponse);
+        } catch (IOException | ServletException | RuntimeException failure) {
+            if (RegistrationRequest.matches(request)) {
+                // A failure that escapes MVC can also be logged by the servlet container.
+                throw new ServletException("Registration request failed, traceId=" + MdcUtil.getTraceId()
+                        + ", exception=" + failure.getClass().getName());
+            }
+            throw failure;
         } finally {
             if (stopWatch.isRunning()) {
                 // 避免doFitler执行异常，导致上面的 stopWatch无法结束，这里先首当结束一下上次的计数
@@ -112,7 +119,7 @@ public class ReqRecordFilter implements Filter {
             stopWatch.stop();
 
             if (!isStaticURI(request) && !EnvUtil.isPro()) {
-                log.info("{} - cost:\n{}", request.getRequestURI(), stopWatch.prettyPrint(TimeUnit.MILLISECONDS));
+                log.info("{} - cost:\n{}", requestPathForLog(request), stopWatch.prettyPrint(TimeUnit.MILLISECONDS));
             }
         }
     }
@@ -127,6 +134,7 @@ public class ReqRecordFilter implements Filter {
             return request;
         }
 
+        boolean registration = RegistrationRequest.matches(request);
         StopWatch stopWatch = new StopWatch("请求参数构建");
         try {
             stopWatch.start("traceId");
@@ -150,16 +158,20 @@ public class ReqRecordFilter implements Filter {
                 URL reqUrl = new URL(request.getRequestURL().toString());
                 reqInfo.setHost(reqUrl.getHost());
             }
-            reqInfo.setPath(request.getPathInfo());
-            if (reqInfo.getPath() == null) {
-                String url = request.getRequestURI();
-                int index = url.indexOf("?");
-                if (index > 0) {
-                    url = url.substring(0, index);
+            if (registration) {
+                reqInfo.setPath(RegistrationRequest.PATH);
+            } else {
+                reqInfo.setPath(request.getPathInfo());
+                if (reqInfo.getPath() == null) {
+                    String url = request.getRequestURI();
+                    int index = url.indexOf("?");
+                    if (index > 0) {
+                        url = url.substring(0, index);
+                    }
+                    reqInfo.setPath(url);
                 }
-                reqInfo.setPath(url);
+                reqInfo.setReferer(request.getHeader("referer"));
             }
-            reqInfo.setReferer(request.getHeader("referer"));
             reqInfo.setClientIp(IpUtil.getClientIp(request));
             reqInfo.setUserAgent(request.getHeader("User-Agent"));
             reqInfo.setDeviceId(resolveRiskDeviceId(request, response));
@@ -187,10 +199,15 @@ public class ReqRecordFilter implements Filter {
             response.setHeader(GLOBAL_TRACE_ID_HEADER, Optional.ofNullable(MdcUtil.getTraceId()).orElse(""));
             stopWatch.stop();
         } catch (Exception e) {
-            log.error("init reqInfo error!", e);
+            if (registration) {
+                log.error("Registration request initialization failed traceId={} exception={}",
+                        MdcUtil.getTraceId(), e.getClass().getName());
+            } else {
+                log.error("init reqInfo error!", e);
+            }
         } finally {
             if (!EnvUtil.isPro()) {
-                log.info("{} -> 请求构建耗时: \n{}", request.getRequestURI(), stopWatch.prettyPrint(TimeUnit.MILLISECONDS));
+                log.info("{} -> 请求构建耗时: \n{}", requestPathForLog(request), stopWatch.prettyPrint(TimeUnit.MILLISECONDS));
             }
         }
 
@@ -202,29 +219,28 @@ public class ReqRecordFilter implements Filter {
             return;
         }
 
-        StringBuilder msg = new StringBuilder();
-        msg.append("method=").append(request.getMethod()).append("; ");
-        if (StringUtils.isNotBlank(req.getReferer())) {
-            msg.append("referer=").append(URLDecoder.decode(req.getReferer())).append("; ");
+        if (RegistrationRequest.matches(request)) {
+            REQ_LOG.info("uri={} traceId={} cost={}", RegistrationRequest.PATH, MdcUtil.getTraceId(), costTime);
+        } else {
+            StringBuilder msg = new StringBuilder();
+            msg.append("method=").append(request.getMethod()).append("; ");
+            if (StringUtils.isNotBlank(req.getReferer())) {
+                msg.append("referer=").append(URLDecoder.decode(req.getReferer())).append("; ");
+            }
+            msg.append("remoteIp=").append(req.getClientIp());
+            msg.append("; agent=").append(req.getUserAgent());
+            if (req.getUserId() != null) {
+                msg.append("; user=").append(req.getUserId());
+            }
+            msg.append("; uri=").append(request.getRequestURI());
+            if (StringUtils.isNotBlank(request.getQueryString())) {
+                msg.append('?').append(URLDecoder.decode(request.getQueryString()));
+            }
+            msg.append("; payload=").append(req.getPayload());
+            msg.append("; cost=").append(costTime);
+            REQ_LOG.info("{}", msg);
         }
-        msg.append("remoteIp=").append(req.getClientIp());
-        msg.append("; agent=").append(req.getUserAgent());
 
-        if (req.getUserId() != null) {
-            // 打印用户信息
-            msg.append("; user=").append(req.getUserId());
-        }
-
-        msg.append("; uri=").append(request.getRequestURI());
-        if (StringUtils.isNotBlank(request.getQueryString())) {
-            msg.append('?').append(URLDecoder.decode(request.getQueryString()));
-        }
-
-        msg.append("; payload=").append(req.getPayload());
-        msg.append("; cost=").append(costTime);
-        REQ_LOG.info("{}", msg);
-
-        // 保存请求计数
         recordRequestCountAsync(req.getClientIp());
     }
 
@@ -265,13 +281,17 @@ public class ReqRecordFilter implements Filter {
 
 
     private HttpServletRequest wrapperRequest(HttpServletRequest request, ReqInfoContext.ReqInfo reqInfo) {
-        if (!HttpMethod.POST.name().equalsIgnoreCase(request.getMethod())) {
+        if (!HttpMethod.POST.name().equalsIgnoreCase(request.getMethod()) || RegistrationRequest.matches(request)) {
             return request;
         }
 
         BodyReaderHttpServletRequestWrapper requestWrapper = new BodyReaderHttpServletRequestWrapper(request);
         reqInfo.setPayload(requestWrapper.getBodyString());
         return requestWrapper;
+    }
+
+    private String requestPathForLog(HttpServletRequest request) {
+        return RegistrationRequest.matches(request) ? RegistrationRequest.PATH : request.getRequestURI();
     }
 
     private boolean isStaticURI(HttpServletRequest request) {

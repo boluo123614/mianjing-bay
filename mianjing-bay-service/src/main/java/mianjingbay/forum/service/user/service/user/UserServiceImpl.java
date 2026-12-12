@@ -343,6 +343,9 @@ public class UserServiceImpl implements UserService {
         // 更新用户绑定的星球账号信息
         UserAiDO aiDO = userAiDao.getByUserId(userId);
         if (aiDO == null) {
+            aiDO = userAiDao.getByUserIdForUpdate(userId);
+        }
+        if (aiDO == null) {
             // 插入当前用户的星球信息
             checkAndIllegalOtherStarNumber(userId, loginReq.getStarNumber());
             aiDO = UserAiConverter.initAi(userId);

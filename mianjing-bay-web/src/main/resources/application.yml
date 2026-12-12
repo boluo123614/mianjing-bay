@@ -1,4 +1,8 @@
 # Modified for InterviewPrepBay: deployment credentials use environment variables.
+mianjing-bay:
+  invite:
+    redemption-enabled: ${MIANJING_BAY_INVITE_REDEMPTION_ENABLED:false}
+
 server:
   port: 8080
   servlet:

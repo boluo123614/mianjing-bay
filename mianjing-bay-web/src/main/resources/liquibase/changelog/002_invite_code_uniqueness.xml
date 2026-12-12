@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+    http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-3.5.xsd">
+
+    <changeSet id="20261212_unique_invite_code" author="Codex" dbms="mysql">
+        <preConditions onFail="HALT" onError="HALT"
+                       onFailMessage="Duplicate invitation codes exist in user_ai. Review the data before adding the unique constraint.">
+            <sqlCheck expectedResult="0">
+                SELECT COUNT(*) FROM (
+                    SELECT invite_code FROM user_ai GROUP BY invite_code HAVING COUNT(*) &gt; 1
+                ) AS duplicate_codes
+            </sqlCheck>
+        </preConditions>
+        <addUniqueConstraint tableName="user_ai" columnNames="invite_code"
+                             constraintName="uk_user_ai_invite_code"/>
+    </changeSet>
+</databaseChangeLog>

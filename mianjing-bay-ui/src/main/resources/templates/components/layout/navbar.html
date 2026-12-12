@@ -223,6 +223,7 @@
                 </form>
               </div>
               <div class="other-login-box">
+                <a class="clickable" data-toggle="modal" data-target="#ordinaryRegisterModal" data-dismiss="modal">注册账号</a>
                 <div class="oauth-box">
                   <span>其他登录：</span>
                   <div class="oauth">
@@ -296,6 +297,36 @@
             </button>
           </div>
 
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div th:unless="${global.isLogin}" class="modal fade" id="ordinaryRegisterModal" data-nosnippet
+       tabindex="-1" role="dialog" aria-labelledby="ordinaryRegisterLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h6 class="modal-title" id="ordinaryRegisterLabel">注册面经湾账号</h6>
+          <button type="button" class="close" data-dismiss="modal" aria-label="关闭">
+            <span aria-hidden="true">&times;</span>
+          </button>
+        </div>
+        <div class="modal-body">
+          <form id="ordinary-register-form" action="/login/register" method="post">
+            <div class="form-group">
+              <label for="ordinaryUsername">用户名</label>
+              <input id="ordinaryUsername" name="username" class="form-control" type="text"
+                     autocomplete="username" maxlength="50" required>
+            </div>
+            <div class="form-group">
+              <label for="ordinaryPassword">密码</label>
+              <input id="ordinaryPassword" name="password" class="form-control" type="password"
+                     autocomplete="new-password" required>
+            </div>
+            <button class="btn btn-primary btn-block" type="submit">注册</button>
+          </form>
+          <a class="clickable" data-toggle="modal" data-target="#loginModal" data-dismiss="modal">返回登录</a>
         </div>
       </div>
     </div>
@@ -432,6 +463,29 @@
           // 出现错误时如何处理
         }
       });
+    });
+
+    $("#ordinary-register-form").on("submit", function (event) {
+      event.preventDefault();
+      const form = $(this);
+      const submit = form.find('button[type="submit"]');
+      const data = form.serializeArray();
+      data.push({ name: "deviceId", value: getRiskDeviceId() });
+      submit.prop("disabled", true);
+      $.post(form.attr("action"), data)
+        .done(function (response) {
+          if (response.status.code === 0) {
+            window.location.href = "/user/home?userId=" + response.result;
+          } else {
+            toastr.error(response.status.msg);
+          }
+        })
+        .fail(function () {
+          toastr.error("注册请求失败，请稍后重试");
+        })
+        .always(function () {
+          submit.prop("disabled", false);
+        });
     });
 
     // 绑定星球

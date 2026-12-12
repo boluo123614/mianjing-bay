@@ -1,5 +1,7 @@
 package mianjingbay.forum.service.user.repository.entity;
 
+import com.baomidou.mybatisplus.annotation.FieldStrategy;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableName;
 import mianjingbay.forum.api.model.entity.BaseDO;
 import mianjingbay.forum.api.model.enums.user.UserAIStatEnum;
@@ -38,19 +40,23 @@ public class UserAiDO extends BaseDO {
      */
     private Integer starType;
 
+    // These invitation fields are written through explicit DAO operations, never stale entity updates.
     /**
      * 当前用户绑定的邀请者
      */
+    @TableField(updateStrategy = FieldStrategy.NEVER)
     private Long inviterUserId;
 
     /**
      * 邀请码
      */
+    @TableField(updateStrategy = FieldStrategy.NEVER)
     private String inviteCode;
 
     /**
      * 当前用户邀请的人数
      */
+    @TableField(updateStrategy = FieldStrategy.NEVER)
     private Integer inviteNum;
 
     /**
@@ -60,6 +66,7 @@ public class UserAiDO extends BaseDO {
      * 第2位： = 1 表示绑定了java星球<br/>
      * 第3位： = 1 表示绑定了技术派星球
      */
+    @TableField(updateStrategy = FieldStrategy.NEVER)
     private Integer strategy;
 
     /**

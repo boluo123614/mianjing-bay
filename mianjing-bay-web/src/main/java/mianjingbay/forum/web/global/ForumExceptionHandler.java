@@ -5,8 +5,10 @@ import mianjingbay.forum.api.model.exception.ForumException;
 import mianjingbay.forum.api.model.vo.ResVo;
 import mianjingbay.forum.api.model.vo.Status;
 import mianjingbay.forum.api.model.vo.constants.StatusEnum;
+import mianjingbay.forum.core.mdc.MdcUtil;
 import mianjingbay.forum.core.util.JsonUtil;
 import mianjingbay.forum.core.util.SpringUtil;
+import mianjingbay.forum.web.hook.filter.RegistrationRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.exception.ExceptionUtils;
 import org.springframework.core.NestedRuntimeException;
@@ -24,6 +26,7 @@ import org.springframework.web.servlet.ModelAndView;
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import java.sql.SQLException;
 
 /**
  * 全局异常处理
@@ -44,7 +47,11 @@ public class ForumExceptionHandler implements HandlerExceptionResolver {
 
     @Override
     public ModelAndView resolveException(HttpServletRequest request, HttpServletResponse response, Object handler, Exception ex) {
-        Status errStatus = buildToastMsg(ex, isAdminRequest(request));
+        boolean registration = RegistrationRequest.matches(request);
+        Status errStatus = buildToastMsg(ex, isAdminRequest(request), !registration);
+        if (registration) {
+            logRegistrationFailure(ex, errStatus);
+        }
 
         if (restResponse(request, response)) {
             // 表示返回json数据格式的异常提示信息
@@ -80,33 +87,56 @@ public class ForumExceptionHandler implements HandlerExceptionResolver {
      * @param detailed 是否回传异常细节。仅后台请求为 true——后台路径由 {@code @Permission}
      *                 拦截器挡在登录态之后，细节有助于排查；公开接口一律只回通用文案
      */
-    private Status buildToastMsg(Exception ex, boolean detailed) {
+    private Status buildToastMsg(Exception ex, boolean detailed, boolean logDetails) {
         if (ex instanceof ForumException) {
             // 业务异常的 msg 是特意写给用户看的，保留
             return ((ForumException) ex).getStatus();
         } else if (ex instanceof AsyncRequestTimeoutException) {
             return Status.newStatus(StatusEnum.UNEXPECT_ERROR, "超时未登录");
         } else if (ex instanceof HttpMediaTypeNotAcceptableException) {
-            log.warn("media type not acceptable! {}", ReqInfoContext.getReqInfo(), ex);
+            if (logDetails) {
+                log.warn("media type not acceptable! {}", ReqInfoContext.getReqInfo(), ex);
+            }
             return Status.newStatus(StatusEnum.RECORDS_NOT_EXISTS, detailed ? detailOf(ex) : "请求的资源");
         } else if (ex instanceof HttpRequestMethodNotSupportedException
                 || ex instanceof MethodArgumentTypeMismatchException
                 || ex instanceof ServletRequestBindingException
                 || ex instanceof IOException) {
             // 请求方法/参数不匹配，是调用方的问题，记 warn 即可
-            log.warn("illegal request! {}", ReqInfoContext.getReqInfo(), ex);
+            if (logDetails) {
+                log.warn("illegal request! {}", ReqInfoContext.getReqInfo(), ex);
+            }
             return detailed
                     ? Status.newStatus(StatusEnum.ILLEGAL_ARGUMENTS_MIXED, detailOf(ex))
                     : Status.newStatus(StatusEnum.ILLEGAL_ARGUMENTS);
         } else {
-            if (ex instanceof NestedRuntimeException) {
-                log.error("unexpect NestedRuntimeException error! {}", ReqInfoContext.getReqInfo(), ex);
-            } else {
-                log.error("unexpect error! {}", ReqInfoContext.getReqInfo(), ex);
+            if (logDetails) {
+                if (ex instanceof NestedRuntimeException) {
+                    log.error("unexpect NestedRuntimeException error! {}", ReqInfoContext.getReqInfo(), ex);
+                } else {
+                    log.error("unexpect error! {}", ReqInfoContext.getReqInfo(), ex);
+                }
             }
             return detailed
                     ? Status.newStatus(StatusEnum.UNEXPECT_ERROR, detailOf(ex))
                     : Status.newStatus(StatusEnum.UNEXPECT_ERROR.getCode(), DEFAULT_ERROR_MSG);
+        }
+    }
+
+    private void logRegistrationFailure(Exception ex, Status status) {
+        Throwable root = ExceptionUtils.getRootCause(ex);
+        if (root == null) {
+            root = ex;
+        }
+        Integer dbCode = root instanceof SQLException ? ((SQLException) root).getErrorCode() : null;
+        // Exception messages, request objects and SQL parameters can contain invitation codes.
+        String format = "Registration failed traceId={} code={} exception={} cause={} dbCode={}";
+        Object[] fields = {MdcUtil.getTraceId(), status.getCode(), ex.getClass().getName(),
+                root.getClass().getName(), dbCode};
+        if (StatusEnum.is5xx(status.getCode())) {
+            log.error(format, fields);
+        } else {
+            log.warn(format, fields);
         }
     }
 

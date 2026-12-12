@@ -175,10 +175,11 @@ public class ZsxqWhiteListServiceImpl implements ZsxqWhiteListService {
             throw ExceptionUtil.of(StatusEnum.USER_NOT_EXISTS, userAiDO.getUserId(), "该用户不存在");
         }
 
-        // 不能直接删除，要初始化用户的 AI 信息
+        userDao.lockUserAccount(userAiDO.getUserId());
+        // 重置星球信息时保留既有邀请关系、次数和已获得的邀请策略。
         UserAiDO initUserAiDO = UserAiConverter.initAi(userAiDO.getUserId());
         initUserAiDO.setId(userAiDO.getId());
-        userAiDao.updateById(initUserAiDO);
+        userAiDao.resetMembershipKeepingInvitations(initUserAiDO);
 
         UserDO user = new UserDO();
         user.setId(userAiDO.getUserId());

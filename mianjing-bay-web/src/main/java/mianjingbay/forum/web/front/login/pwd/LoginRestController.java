@@ -62,7 +62,7 @@ public class LoginRestController {
     }
 
     /**
-     * 绑定星球账号
+     * 注册普通账号，或在提供星球编号时使用原有绑定流程。
      */
     @PostMapping("/login/register")
     public ResVo<Long> register(UserPwdLoginReq loginReq,

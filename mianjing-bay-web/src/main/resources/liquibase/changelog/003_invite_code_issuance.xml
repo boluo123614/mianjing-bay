@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+    http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-3.5.xsd">
+
+    <changeSet id="20261212_invite_code_issuance" author="Codex" dbms="mysql">
+        <sql>
+            CREATE TABLE user_ai_invite_issuance (
+                user_ai_id BIGINT UNSIGNED NOT NULL PRIMARY KEY,
+                code_digest BINARY(32) NOT NULL,
+                CONSTRAINT fk_invite_issuance_user_ai FOREIGN KEY (user_ai_id)
+                    REFERENCES user_ai (id) ON DELETE CASCADE
+            ) ENGINE=InnoDB;
+        </sql>
+        <rollback>
+            <dropTable tableName="user_ai_invite_issuance"/>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

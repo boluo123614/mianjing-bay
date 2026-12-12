@@ -121,6 +121,13 @@ public class UserDao extends ServiceImpl<UserInfoMapper, UserInfoDO> {
         return userMapper.selectById(userId);
     }
 
+    public void lockUserAccount(Long userId) {
+        userMapper.selectOne(Wrappers.<UserDO>lambdaQuery()
+                .select(UserDO::getId)
+                .eq(UserDO::getId, userId)
+                .last("FOR UPDATE"));
+    }
+
     public void updateUser(UserDO userDO) {
         userMapper.updateById(userDO);
     }

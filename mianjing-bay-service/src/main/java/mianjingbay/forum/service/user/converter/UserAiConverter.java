@@ -3,7 +3,6 @@ package mianjingbay.forum.service.user.converter;
 import mianjingbay.forum.api.model.enums.user.StarSourceEnum;
 import mianjingbay.forum.api.model.enums.user.UserAIStatEnum;
 import mianjingbay.forum.service.user.repository.entity.UserAiDO;
-import mianjingbay.forum.service.user.service.help.UserRandomGenHelper;
 import org.apache.commons.lang3.StringUtils;
 
 /**
@@ -25,7 +24,6 @@ public class UserAiConverter {
         userAiDO.setStrategy(0);
         userAiDO.setInviteNum(0);
         userAiDO.setDeleted(0);
-        userAiDO.setInviteCode(UserRandomGenHelper.genInviteCode(userId));
         if (StringUtils.isBlank(starNumber)) {
             userAiDO.setStarNumber("");
             userAiDO.setState(UserAIStatEnum.IGNORE.getCode());

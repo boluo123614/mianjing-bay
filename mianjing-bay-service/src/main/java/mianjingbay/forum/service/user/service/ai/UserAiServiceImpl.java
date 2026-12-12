@@ -16,6 +16,7 @@ import mianjingbay.forum.service.user.service.UserAiService;
 import mianjingbay.forum.service.user.service.conf.AiConfig;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import javax.annotation.Resource;
 import java.util.Objects;
@@ -96,14 +97,19 @@ public class UserAiServiceImpl implements UserAiService {
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public void initOrUpdateAiInfo(UserPwdLoginReq loginReq) {
         // 之前已经检查过编号是否已经被绑定过了，那我们直接进行绑定
         Long userId = loginReq.getUserId();
         UserAiDO userAiDO = userAiDao.getByUserId(userId);
         if (userAiDO == null) {
+            userAiDO = userAiDao.getByUserIdForUpdate(userId);
+        }
+        boolean existingStarBinding = userAiDO != null && StringUtils.isNotBlank(loginReq.getStarNumber());
+        if (userAiDO == null) {
             // 初始化新的ai信息
             userAiDO = UserAiConverter.initAi(userId, loginReq.getStarNumber());
-        } else if (StringUtils.isBlank(loginReq.getStarNumber()) && StringUtils.isBlank(loginReq.getInvitationCode())) {
+        } else if (StringUtils.isBlank(loginReq.getStarNumber()) && StringUtils.isEmpty(loginReq.getInvitationCode())) {
             // 没有传递星球和邀请码时，直接返回，不用更新ai信息
             return;
         } else if (StringUtils.isNotBlank(loginReq.getStarNumber())) {
@@ -113,10 +119,10 @@ public class UserAiServiceImpl implements UserAiService {
             }
             // 并设置为试用
             userAiDO.setState(UserAIStatEnum.TRYING.getCode());
-            if (ReqInfoContext.getReqInfo().getUser() != null) {
-                ReqInfoContext.getReqInfo().getUser().setStarStatus(UserAIStatEnum.TRYING);
-            }
         }
         userAiDao.saveOrUpdateAiBindInfo(userAiDO, loginReq.getInvitationCode());
+        if (existingStarBinding && ReqInfoContext.getReqInfo().getUser() != null) {
+            ReqInfoContext.getReqInfo().getUser().setStarStatus(UserAIStatEnum.TRYING);
+        }
     }
 }
