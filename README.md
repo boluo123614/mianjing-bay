@@ -1,4 +1,4 @@
-# 面经湾（公开发布准备版）
+# 面经湾（Mianjing Bay）
 
 面经湾以开源社区项目技术派（PaiCoding）为基础，计划逐步改造为校招与实习面经社区。当前保留上游社区的文章、用户、评论、搜索和通知能力，新的结构化面经、公司岗位筛选与订阅功能尚未交付。
 
@@ -25,3 +25,24 @@
 邀请码兑换默认关闭。上线前的数据审计、历史换码工具和开放条件见 [邀请码停兑与轮换](docs/invite-code-cutover.md)。
 
 本副本裁剪过旧的种子数据，只用于独立空库初始化；不得直接与原项目已经迁移的数据库共用。公开源码仓库与对外部署、发布可执行包属于不同交付，后者需单独验证运行及第三方许可。
+
+## 内容访问与可选入口
+
+- [文章审核、阅读规则与隔离库回归](docs/content-access.md) 说明了普通投稿、重新送审、专栏试看和历史已购内容的处理方式。
+- 登录弹窗指向 /legal/terms 和 /legal/privacy。两页是待核定草案，不依赖文章编号。公开运营前请负责人核定条款、隐私处理范围、保存期限、联系方式及同意流程。
+- AI 互动默认关闭。显式设置 MIANJING_BAY_AI_INTERACTIONS_ENABLED=true 并重启后，才开放聊天、机器人评论、微信 AI 回复和相关接口。普通评论、微信验证和 /notify 通知通道独立可用。管理端手动生成 SEO 或专栏说明等独立能力不属于该开关。
+- 已有视频的播放沿用 PAICODING_VOD_ENABLED 和原服务凭据。新上传和刷新上传凭证还要求 MIANJING_BAY_VOD_UPLOAD_ENABLED=true。仅配置播放不会显示上传面板。切换入口后重启所有实例。
+- 回退时优先关闭可选开关并重启。回退到未提供开关的旧程序前，应先在网关限制非核心入口，避免恢复旧聊天及上传行为。不会删除既有视频、绑定信息、聊天记录或历史订单。
+
+## 核心回归
+
+本地与 GitHub Actions 使用同一份 [核心测试清单](scripts/core-tests.txt)。在已选择 Java 8 的 PowerShell 中执行以下命令。Maven 的 test 阶段包含全模块编译。脚本检查选定测试类的 Surefire 报告，不接受缺失或跳过的测试。
+
+```powershell
+$tests = (Get-Content scripts/core-tests.txt) -join ','
+mvn -Pdev "-Dtest=$tests" -Dsurefire.failIfNoSpecifiedTests=false -DfailIfNoTests=false test
+if ($LASTEXITCODE -ne 0) { throw 'Maven failed' }
+python scripts/check-core-reports.py
+```
+
+独立 MySQL、Redis 和双实例 HTTP 回归另行执行，见 [隔离回归步骤](docs/content-access.md#隔离回归)。CI 仅运行不需要外部服务的核心测试。

@@ -15,7 +15,7 @@
               会员到期时间: <span th:text="${vo.userHome != null && vo.userHome.expireTime != null ? T(mianjingbay.forum.core.util.DateUtil).time2day(vo.userHome.expireTime): ''}"></span>
             </div>
             <a th:if="${global.user.starStatus.code == 4}" class="underline" href="/zsxq/bind">
-              会员可能已过期，点击此处通过知识星球重置
+              通过知识星球核验已有会员状态
             </a>
           </div>
         </div>

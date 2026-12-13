@@ -1,5 +1,6 @@
 package mianjingbay.forum.web.global;
 
+import mianjingbay.forum.core.config.CommunityFeatures;
 import cn.hutool.json.JSONUtil;
 import com.baomidou.mybatisplus.core.toolkit.CollectionUtils;
 import mianjingbay.forum.api.model.context.ReqInfoContext;
@@ -60,6 +61,9 @@ public class GlobalInitService {
     @Resource
     private NavbarConfigService navbarConfigService;
 
+    @Autowired
+    private CommunityFeatures features;
+
     /**
      * 全局属性配置
      */
@@ -67,6 +71,8 @@ public class GlobalInitService {
         GlobalVo vo = new GlobalVo();
         vo.setEnv(env);
         vo.setSiteInfo(globalViewConfig);
+        vo.setAiInteractions(features.isAiEnabled());
+        vo.setVodUpload(features.isVodUploadEnabled());
         vo.setOnlineCnt(userStatisticService.getOnlineUserCnt());
         vo.setSiteStatisticInfo(sitemapService.querySiteVisitInfo(null, null));
         vo.setTodaySiteStatisticInfo(sitemapService.querySiteVisitInfo(LocalDate.now(), null));

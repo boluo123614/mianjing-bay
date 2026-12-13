@@ -1,5 +1,7 @@
 package mianjingbay.forum.web.front.chat.stomp;
 
+import org.springframework.beans.factory.annotation.Autowired;
+import mianjingbay.forum.core.config.CommunityFeatures;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -22,6 +24,9 @@ import org.springframework.web.socket.server.support.HttpSessionHandshakeInterce
 @Configuration
 @EnableWebSocketMessageBroker // 开启websocket代理
 public class WsChatConfig implements WebSocketMessageBrokerConfigurer {
+    @Autowired
+    private CommunityFeatures features;
+
     /**
      * 这里定义的是客户端接收服务端消息的相关信息，如派聪明的回答： WsAnswerHelper#response 就是往 "/chat/rsp" 发送消息
      * 对应的前端订阅的也是 chat/index.html: stompClient.subscribe(`/user/chat/rsp`, xxx)
@@ -33,7 +38,7 @@ public class WsChatConfig implements WebSocketMessageBrokerConfigurer {
         // 开启一个简单的基于内存的消息代理，前缀是/user的将消息会转发给消息代理 broker
         // 然后再由消息代理，将消息广播给当前连接的客户端
         // /chat broker用于派聪明聊天； /msg broker用于服务端给用户推送消息
-        config.enableSimpleBroker("/chat", "/msg");
+        config.enableSimpleBroker(features.isAiEnabled() ? new String[]{"/chat", "/msg"} : new String[]{"/msg"});
 
         // 表示配置一个或多个前缀，通过这些前缀过滤出需要被注解方法处理的消息。
         // 例如，前缀为 /app 的 destination 可以通过@MessageMapping注解的方法处理，
@@ -52,7 +57,11 @@ public class WsChatConfig implements WebSocketMessageBrokerConfigurer {
         // 注册一个 /gpt/{id} 的 WebSocket endPoint; 其中 {id} 用于让用户连接终端时都可以有自己的路径
         // 作为 Principal 的标识，以便实现向指定用户发送信息
         // sockjs 可以解决浏览器对 WebSocket 的兼容性问题，
-        registry.addEndpoint("/gpt/{id}/{aiType}", "/notify")
+        // /notify 是保留地址。先匹配精确握手端点，避免 MVC 的根路径文章 Slug 抢先返回 404。
+        registry.setOrder(-1);
+        String[] endpoints = features.isAiEnabled()
+                ? new String[]{"/gpt/{id}/{aiType}", "/notify"} : new String[]{"/notify"};
+        registry.addEndpoint(endpoints)
                 .setHandshakeHandler(new AuthHandshakeHandler())
                 .addInterceptors(new AuthHandshakeInterceptor())
                 // 注意下面这个，不要使用 setAllowedOrigins("*")，使用之后有啥问题可以实操验证一下🐕

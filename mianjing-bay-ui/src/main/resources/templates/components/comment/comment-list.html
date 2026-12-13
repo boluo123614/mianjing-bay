@@ -104,7 +104,7 @@
                   class="comment-write-textarea" id="commentContent" maxlength="512"></textarea>
           <div class="comment-toolbar">
             <div class="toolbar-left">
-              <div class="ai-bot-selector" id="aiBotSelector">
+              <div th:if="${global.aiInteractions}" class="ai-bot-selector" id="aiBotSelector">
                 <button type="button" class="ai-bot-btn" id="aiBotBtn">
                   🤖
                 </button>

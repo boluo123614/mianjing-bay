@@ -1,5 +1,6 @@
 package mianjingbay.forum.web.front.login.wx.helper;
 
+import mianjingbay.forum.core.config.CommunityFeatures;
 import mianjingbay.forum.api.model.vo.user.wx.BaseWxMsgResVo;
 import mianjingbay.forum.api.model.vo.user.wx.WxImgTxtItemVo;
 import mianjingbay.forum.api.model.vo.user.wx.WxImgTxtMsgResVo;
@@ -21,7 +22,6 @@ import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
-import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
@@ -33,6 +33,9 @@ import java.util.stream.Collectors;
 @Slf4j
 @Component
 public class WxAckHelper {
+    @Autowired
+    private CommunityFeatures features;
+
     @Autowired
     private LoginService sessionService;
     @Autowired
@@ -54,24 +57,14 @@ public class WxAckHelper {
      * @return
      */
     public WxAckResult buildResponseBody(String eventType, String eventKey, String content, String fromUser) {
-        // 返回的文本消息
         String textRes = null;
-        // 返回的是图文消息
-        List<WxImgTxtItemVo> imgTxtList = null;
         if (("subscribe".equalsIgnoreCase(eventType) || "scan".equalsIgnoreCase(eventType))
                 && !CodeGenerateUtil.isVerifyCode(content)) {
             BaseWxMsgResVo configuredReply = buildConfiguredReply(wxMenuService.getSubscribeReply());
             if (configuredReply != null) {
                 return WxAckResult.reply(configuredReply);
             }
-            // 单纯的服务号订阅、扫码，而不是登录的场景，返回下面的提示信息
-            textRes = "优秀的你一关注，二哥英俊的脸上就泛起了笑容。我这个废柴，既可以把程序人生写得风趣幽默，也可以把技术文章写得通俗易懂。\n" +
-                    "\n" +
-                    "可能是 2023 年最硬核的面试学习资料，内容涵盖 Java、Spring、MySQL、Redis、计算机网络、操作系统、消息队列、分布式等，60 万+字，300 张+手绘图，GitHub 星标 9000+，相信一定能够帮助到你。\n" +
-                    "\n" +
-                    "<a href=\"https://mp.weixin.qq.com/s/kGmZpxeV3lj04yjA0KRUXA\">[勾引]PDF 戳这里获取，手慢无！</a>\n" +
-                    "\n" +
-                    "没有什么使我停留——除了目的，纵然岸旁有玫瑰、有绿荫、有宁静的港湾，我是不系之舟。\n";
+            textRes = "欢迎关注面经湾。请按网站登录提示完成验证。";
         }
 
         BaseWxMsgResVo configuredRuleReply = buildConfiguredReply(wxMenuService.matchKeywordReply(eventType, eventKey, content));
@@ -80,37 +73,17 @@ public class WxAckHelper {
         }
 
         // 下面是关键词回复
-        if (chatgptService.inChat(fromUser, content)) {
+        if (features.isAiEnabled() && chatgptService.inChat(fromUser, content)) {
             try {
                 textRes = chatgptService.chat(fromUser, content);
             } catch (Exception e) {
-                log.error("派聪明 访问异常! content: {}", content, e);
-                textRes = "派聪明 出了点小状况，请稍后再试!";
+                log.warn("微信 AI 回复失败，类型 {}", e.getClass().getSimpleName());
+                textRes = "暂时无法回复，请稍后再试。";
             }
-        } else if ("加群".equalsIgnoreCase(content)) {
-            WxImgTxtItemVo imgTxt = new WxImgTxtItemVo();
-            imgTxt.setTitle("扫码加群");
-            imgTxt.setDescription("加入技术派的技术交流群，卷起来！");
-            imgTxt.setPicUrl("https://mmbiz.qpic.cn/mmbiz_jpg/sXFqMxQoVLGOyAuBLN76icGMb2LD1a7hBCoialjicOMsicvdsCovZq2ib1utmffHLjVlcyAX2UTmHoslvicK4Mg71Kyw/0?wx_fmt=jpeg");
-            imgTxt.setUrl("https://mp.weixin.qq.com/s/aY5lkyKjLHWSUuEf1UT2yQ");
-            imgTxtList = Arrays.asList(imgTxt);
-        } else if ("admin".equalsIgnoreCase(content) || "后台".equals(content) || "002".equals(content)) {
-            // admin后台登录，返回对应的用户名 + 密码
-            textRes = "技术派后台游客登录账号\n-----------\n登录用户名: guest\n登录密码: 123456";
-        } else if ("商务合作".equalsIgnoreCase(content)) {
-            textRes = "商务合作（非诚勿扰）：请添加二哥微信 qing_geee 备注\"商务合作\"'";
-        }
-        // 微信公众号登录
-        else if (CodeGenerateUtil.isVerifyCode(content)) {
+        } else if (CodeGenerateUtil.isVerifyCode(content)) {
             sessionService.autoRegisterWxUserInfo(fromUser);
             if (qrLoginHelper.login(content)) {
-                textRes = "登录成功，开始愉快的玩耍技术派吧！\n\n" +
-                        "🎉 欢迎来到技术派！\n" +
-                        "👉 <a href=\"https://paicoding.com\">访问技术派官网</a> 👈\n\n" +
-                        "在这里你可以：\n" +
-                        "• 发布技术文章，分享你的经验\n" +
-                        "• 学习优质内容，提升技术能力\n" +
-                        "• 与技术爱好者交流互动";
+                textRes = "登录成功，欢迎来到面经湾！";
                 String riskTip = userShareRiskControlService.getHighRiskLoginTip(ReqInfoContext.getReqInfo().getUserId());
                 if (StringUtils.isNotBlank(riskTip)) {
                     textRes += "\n\n风险提醒：" + riskTip;
@@ -127,23 +100,14 @@ public class WxAckHelper {
             if (configuredReply != null) {
                 return WxAckResult.reply(configuredReply);
             }
-            textRes = "/:? 还在找其它资料么？\n" +
-                    "\n" +
-                    "[机智] 添加二哥的微信 itwanger 后，微信回复 “110”，即可获得 10 本校招/社招必刷八股文，以及技术派团队的原创手册《高并发手册》、《Spring 源码解析手册》、《设计模式手册》、《JVM 核心手册》、《Java 并发编程手册》、《架构选型手册》，工作面试两不误，工作面试两不误。\n" +
-                    "\n" +
-                    "商务合作/技术交流群：请添加二哥微信 itwanger";
+            if (textRes == null) {
+                textRes = "请在面经湾查看面经、分享经验或参与讨论。";
+            }
         }
 
-        if (textRes != null) {
-            WxTxtMsgResVo vo = new WxTxtMsgResVo();
-            vo.setContent(textRes);
-            return WxAckResult.reply(vo);
-        } else {
-            WxImgTxtMsgResVo vo = new WxImgTxtMsgResVo();
-            vo.setArticles(imgTxtList);
-            vo.setArticleCount(imgTxtList.size());
-            return WxAckResult.reply(vo);
-        }
+        WxTxtMsgResVo vo = new WxTxtMsgResVo();
+        vo.setContent(textRes);
+        return WxAckResult.reply(vo);
     }
 
     private BaseWxMsgResVo buildFallbackReply() {
@@ -155,6 +119,9 @@ public class WxAckHelper {
     }
 
     private WxAckResult buildAiFallbackReply(String content, String fromUser) {
+        if (!features.isAiEnabled()) {
+            return null;
+        }
         String strategy = StringUtils.defaultIfBlank(wxMenuService.getMessageFallbackStrategy(), "fixed_reply");
         if (!"ai_reply".equalsIgnoreCase(strategy) || !Boolean.TRUE.equals(wxMenuService.getAiEnable())) {
             return null;
@@ -174,7 +141,7 @@ public class WxAckHelper {
             });
             return WxAckResult.ackOnly();
         } catch (Exception e) {
-            log.warn("触发微信 AI 异步回复失败, content={}", content, e);
+            log.warn("触发微信 AI 异步回复失败，类型 {}", e.getClass().getSimpleName());
             return null;
         }
     }

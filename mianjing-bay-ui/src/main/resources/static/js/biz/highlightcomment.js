@@ -615,7 +615,7 @@ function showQuoteCommentForm(text) {
 
                     <div class="comment-toolbar">
                       <div class="toolbar-left">
-                        <div class="ai-bot-selector" id="sideAiBotSelector">
+                        ${window.aiCommentBot ? `<div class="ai-bot-selector" id="sideAiBotSelector">
                           <button type="button" class="ai-bot-btn" id="sideAiBotBtn">
                             🤖
                           </button>
@@ -623,7 +623,7 @@ function showQuoteCommentForm(text) {
                             <div class="ai-bot-option" data-bot="hater">杠精派</div>
                             <div class="ai-bot-option" data-bot="smart">派聪明</div>
                           </div>
-                        </div>
+                        </div>` : ''}
                       </div>
                       <div class="toolbar-right">
                         <span class="comment-count"><span id="sideCommentCount">0</span>/512</span>
@@ -699,6 +699,7 @@ function highlightAiBotName(botType) {
 }
 
 function detectHighlightAiBot(commentContent) {
+    if (!window.aiCommentBot) return null;
     if (commentContent.indexOf('@杠精派') >= 0) {
         return 'hater';
     }

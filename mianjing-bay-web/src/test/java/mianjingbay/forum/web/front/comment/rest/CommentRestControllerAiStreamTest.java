@@ -1,5 +1,6 @@
 package mianjingbay.forum.web.front.comment.rest;
 
+import mianjingbay.forum.core.config.CommunityFeatures;
 import mianjingbay.forum.api.model.context.ReqInfoContext;
 import mianjingbay.forum.api.model.enums.ChatAnswerTypeEnum;
 import mianjingbay.forum.api.model.enums.ai.AiBotEnum;
@@ -36,6 +37,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 class CommentRestControllerAiStreamTest {
     private MockMvc mockMvc;
+    private CommunityFeatures features;
     private AiBots aiBots;
     private CommentWriteService commentWriteService;
 
@@ -51,6 +53,9 @@ class CommentRestControllerAiStreamTest {
         Mockito.when(aiBots.getBotUser(AiBotEnum.QA_BOT)).thenReturn(new BaseUserInfoDTO().setUserId(99L));
 
         CommentRestController controller = new CommentRestController();
+        features = Mockito.mock(CommunityFeatures.class);
+        Mockito.when(features.isAiEnabled()).thenReturn(true);
+        ReflectionTestUtils.setField(controller, "features", features);
         ReflectionTestUtils.setField(controller, "articleReadService", articleReadService);
         ReflectionTestUtils.setField(controller, "commentWriteService", commentWriteService);
         ReflectionTestUtils.setField(controller, "aiBots", aiBots);
@@ -175,7 +180,21 @@ class CommentRestControllerAiStreamTest {
         verify(commentWriteService, times(2)).saveComment(any());
     }
 
+    @Test
+    void disabledStreamsNeverCreateCommentsOrCallProviders() throws Exception {
+        Mockito.when(features.isAiEnabled()).thenReturn(false);
+        for (String endpoint : new String[]{"highlightAiStream", "commentAiStream"}) {
+            String response = performRequest(endpoint);
+            assertEquals(1, countMatches(response, "\"type\":\"error\""));
+        }
+        Mockito.verifyNoInteractions(commentWriteService, aiBots);
+    }
+
     private String performHighlightAiRequest() throws Exception {
+        return performRequest("highlightAiStream");
+    }
+
+    private String performRequest(String endpoint) throws Exception {
         String json = "{"
                 + "\"articleId\":1,"
                 + "\"highlight\":{\"selectedText\":\"测试划线内容\"},"
@@ -185,7 +204,7 @@ class CommentRestControllerAiStreamTest {
                 + "\"requestId\":\"req-1\""
                 + "}";
 
-        MvcResult asyncResult = mockMvc.perform(post("/comment/api/highlightAiStream")
+        MvcResult asyncResult = mockMvc.perform(post("/comment/api/" + endpoint)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json))
                 .andExpect(request().asyncStarted())

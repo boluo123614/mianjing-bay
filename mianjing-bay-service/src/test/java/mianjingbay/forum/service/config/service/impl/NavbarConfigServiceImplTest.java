@@ -1,5 +1,9 @@
 package mianjingbay.forum.service.config.service.impl;
 
+import mianjingbay.forum.core.config.CommunityFeatures;
+import mianjingbay.forum.core.config.AliVodProperties;
+import org.springframework.mock.env.MockEnvironment;
+import org.junit.jupiter.api.BeforeEach;
 import mianjingbay.forum.api.model.exception.ForumException;
 import mianjingbay.forum.api.model.vo.config.NavbarConfigDTO;
 import mianjingbay.forum.api.model.vo.config.NavbarItemDTO;
@@ -15,6 +19,21 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class NavbarConfigServiceImplTest {
     private final NavbarConfigServiceImpl service = new NavbarConfigServiceImpl();
+
+    @BeforeEach
+    void enableChatForExistingConfigTests() {
+        ReflectionTestUtils.setField(service, "features", new CommunityFeatures(
+                new MockEnvironment().withProperty(CommunityFeatures.AI, "true"), new AliVodProperties()));
+    }
+
+    @Test
+    void hidesDisabledChatWithoutOverwritingSettings() {
+        ReflectionTestUtils.setField(service, "features",
+                new CommunityFeatures(new MockEnvironment(), new AliVodProperties()));
+        ReflectionTestUtils.setField(service, "properties", new NavbarConfigProperties());
+        assertThat(service.getEnabledItems()).isEmpty();
+        assertThat(service.getConfig().getItems()).extracting("url").containsExactly("/chat");
+    }
 
     @Test
     void shouldNormalizeFlagsAndKeepConfiguredOrder() {

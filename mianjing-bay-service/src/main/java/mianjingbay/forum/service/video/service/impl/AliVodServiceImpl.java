@@ -1,5 +1,7 @@
 package mianjingbay.forum.service.video.service.impl;
 
+import org.springframework.beans.factory.annotation.Autowired;
+import mianjingbay.forum.core.config.CommunityFeatures;
 import com.aliyuncs.DefaultAcsClient;
 import com.aliyuncs.IAcsClient;
 import com.aliyuncs.profile.DefaultProfile;
@@ -24,12 +26,15 @@ import java.util.List;
 @Slf4j
 @Service
 public class AliVodServiceImpl implements VideoService {
+    @Autowired
+    private CommunityFeatures features;
+
     @Resource
     private AliVodProperties properties;
 
     @Override
     public VodUploadAuthDTO createUploadAuth(String fileName, String title) {
-        validateConfig();
+        validateUpload();
         if (StringUtils.isBlank(fileName)) {
             throw ExceptionUtil.of(StatusEnum.ILLEGAL_ARGUMENTS_MIXED, "视频文件名不能为空");
         }
@@ -61,7 +66,7 @@ public class AliVodServiceImpl implements VideoService {
 
     @Override
     public VodUploadAuthDTO refreshUploadAuth(String videoId) {
-        validateConfig();
+        validateUpload();
         if (StringUtils.isBlank(videoId)) {
             throw ExceptionUtil.of(StatusEnum.ILLEGAL_ARGUMENTS_MIXED, "videoId不能为空");
         }
@@ -115,6 +120,13 @@ public class AliVodServiceImpl implements VideoService {
     private IAcsClient client() {
         DefaultProfile profile = DefaultProfile.getProfile(properties.getRegionId(), properties.getAccessKeyId(), properties.getAccessKeySecret());
         return new DefaultAcsClient(profile);
+    }
+
+    private void validateUpload() {
+        if (!features.isVodUploadEnabled()) {
+            throw ExceptionUtil.of(StatusEnum.ILLEGAL_ARGUMENTS_MIXED, "视频上传未启用");
+        }
+        validateConfig();
     }
 
     private void validateConfig() {

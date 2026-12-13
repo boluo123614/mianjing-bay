@@ -19,6 +19,8 @@ public class GlobalVo {
      * 网站相关配置
      */
     private GlobalViewConfig siteInfo;
+    private boolean aiInteractions;
+    private boolean vodUpload;
     /**
      * 站点统计信息
      */

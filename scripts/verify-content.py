@@ -1,4 +1,6 @@
 from pathlib import Path
+import base64
+import http.client
 import traceback
 from concurrent.futures import ThreadPoolExecutor
 from threading import Barrier
@@ -204,6 +206,26 @@ try:
 
     def client():
         return build_opener(ProxyHandler({}), HTTPCookieProcessor(http.cookiejar.CookieJar()))
+    def status_code(browser, path, upgrade_socket=False):
+        request = Request(base + path)
+        for handler in browser.handlers:
+            if isinstance(handler, HTTPCookieProcessor):
+                handler.cookiejar.add_cookie_header(request)
+        headers = dict(request.header_items())
+        headers.update({"User-Agent":"Mozilla/5.0 Local QA","Origin":base})
+        if upgrade_socket:
+            headers.update({"Connection":"Upgrade", "Upgrade":"websocket", "Sec-WebSocket-Version":"13",
+                            "Sec-WebSocket-Key":base64.b64encode(secrets.token_bytes(16)).decode()})
+        connection = http.client.HTTPConnection("127.0.0.1", appport, timeout=8)
+        try:
+            connection.request("GET", path, headers=headers)
+            response = connection.getresponse()
+            if upgrade_socket:
+                print("websocket", path.split("/")[1], response.status, flush=True)
+            return response.status
+        finally:
+            connection.close()
+
     def login(browser, name):
         return payload(web(browser, "/login/username", form={"username":name, "password":user_secret}))
     unauthenticated = client()
@@ -227,6 +249,22 @@ try:
 
     record("empty_site_seo", "<urlset" in web(unauthenticated,"/sitemap.xml")
            and base in web(unauthenticated,"/llms.txt"))
+    home = web(unauthenticated,"/")
+    record("stable_legal_pages_on_empty_site", all(link in home and title in web(unauthenticated,link)
+           for link,title in [("/legal/terms","用户协议"),("/legal/privacy","隐私政策")])
+           and "/article/detail/141" not in home and "/article/detail/142" not in home)
+    record("no_chat_nav", 'href="/chat"' not in home)
+    record("no_chat_view", status_code(reader,"/chat")==404)
+    record("no_chat_api", status_code(reader,"/chat/api/listSession")==404)
+    record("no_chat_socket",status_code(reader,"/gpt/fixture/AI",True)!=101)
+    record("notification_socket",status_code(reader,"/notify",True)==101)
+    registered = client()
+    test_name = "localqa" + secrets.token_hex(4)
+    new_id = payload(web(registered, "/login/register", form={"username":test_name,"password":user_secret}))
+    record("ordinary_registration_and_password_login",int(new_id)>0 and login(client(),test_name) is True)
+    invite = json.loads(web(client(),"/login/register",
+                             form={"username":"qaNoInvite","password":user_secret,"invitationCode":"OLD"}))
+    record("redemption_disabled",not okay(invite) and "暂不可用" in invite["status"]["msg"])
     mixed = success(publish(editor, article_request("Java 面试 2026", shortTitle="Java 面试 2026")))
     aid = int(mixed["articleId"])
     slug = mixed["urlSlug"]
@@ -246,6 +284,16 @@ try:
     record("web_creation_optional_and_edit_readonly", "留空时根据标题自动生成" in creation_page
            and "文章保存后保留原地址" in editor_page and f'value="{slug}"' in editor_page
            and bool(re.search(r'<input[^>]+id="articleSlug"[^>]+readonly', editor_page)))
+    record("vod_upload_hidden", "/aliyun-vod/lib/" not in creation_page and "上传本地视频到阿里云" not in creation_page)
+    for path, params in [("auth",{"fileName":"qa.mp4"}),("refresh",{"videoId":"qa"})]:
+        result_vod = json.loads(web(editor,"/video/upload/"+path,form=params))
+        record("vod_disabled_"+path,not okay(result_vod) and "上传未启用" in result_vod["status"]["msg"])
+    article_page = web(reader,"/"+slug)
+    record("ai_ui_disabled","/js/biz/ai-comment.js" not in article_page
+           and 'class="ai-bot-selector"' not in article_page)
+    for action in ("commentAiStream","highlightAiStream"):
+        stream = web(reader,"/comment/api/"+action,body={"articleId":aid,"bot":"QA_BOT","commentContent":"qa"})
+        record(action+"_disabled", "未启用" in stream and '"error"' in stream)
     manual = success(publish(editor, article_request("Explicit root", urlSlug="learn-nodejs")))
     manual_id = int(manual["articleId"])
     record("manual_slug_honored_and_nodejs_route_uses_context",
@@ -283,7 +331,16 @@ try:
 
     normal = success(publish(reader, article_request("Ordinary author requires review")))
     record("ordinary_moderation_still_applies", sql(f"SELECT status FROM article WHERE id={int(normal['articleId'])};") == "2")
-    payload(web(reader, "/comment/api/post", body={"articleId":aid,"commentContent":"Slug stage comment fixture","skipAiTrigger":True}))
+    payload(web(reader, "/comment/api/post", body={"articleId":aid,"commentContent":"Slug stage comment fixture"}))
+    payload(web(reader,"/article/api/favor?articleId="+str(aid)+"&type=3"))
+    record("collection_persisted", sql(f"SELECT COUNT(*) FROM user_foot WHERE document_id={aid} AND user_id=502 AND collection_stat=1")=="1")
+    payload(web(client(),"/mini/api/users/502/follow",body={"followed":True},extra_headers=mini_headers))
+    record("follow_persisted",sql("SELECT COUNT(*) FROM user_relation WHERE user_id=502 AND follow_user_id=501 AND follow_state=1")=="1")
+    for _ in range(25):
+        if int(sql("SELECT COUNT(*) FROM notify_msg WHERE notify_user_id=501 AND operate_user_id=502")):
+            break
+        time.sleep(.2)
+    record("notification_persisted",int(sql("SELECT COUNT(*) FROM notify_msg WHERE notify_user_id=501 AND operate_user_id=502"))>0)
     record("ordinary_comment_displays_via_root_link", "Slug stage comment fixture" in web(unauthenticated,"/"+slug))
     sitemap = web(unauthenticated,"/sitemap.xml")
     record("sitemap_uses_canonical_public_slugs", f"{base}/{slug}" in sitemap and f"{base}/{saved_slug}" in sitemap)
@@ -314,6 +371,7 @@ try:
            and marker in rest(reader,nid) and marker in web(editor,f"/api/admin/article/detail?articleId={nid}")
            and marker not in rest(editor,nid))
     record("no_unauthorized_footprints",sql(f"SELECT COUNT(*) FROM user_foot WHERE document_id={nid} AND user_id=501")=="0")
+    record("hidden_search_metadata","Ordinary author revised" not in web(unauthenticated,"/mini/api/search?key=Ordinary"))
     record("no_hidden_metadata", "Ordinary author revised" not in web(unauthenticated,"/")
            and "Ordinary author revised" not in web(unauthenticated,"/llms.txt"))
     record("rejected_comment",not okay(json.loads(web(reader, "/comment/api/post",

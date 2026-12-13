@@ -1,5 +1,7 @@
 package mianjingbay.forum.web.front.chat.view;
 
+import mianjingbay.forum.core.config.CommunityFeatures;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import mianjingbay.forum.api.model.enums.ai.AISourceEnum;
 import mianjingbay.forum.api.model.vo.chat.ChatSourceOptionDTO;
 import mianjingbay.forum.service.chatai.ChatFacade;
@@ -15,6 +17,7 @@ import java.util.List;
 
 @Controller
 @RequestMapping(path = "chat")
+@ConditionalOnProperty(name = CommunityFeatures.AI, havingValue = "true")
 public class ChatViewController {
     @Resource
     private AiConfig aiConfig;

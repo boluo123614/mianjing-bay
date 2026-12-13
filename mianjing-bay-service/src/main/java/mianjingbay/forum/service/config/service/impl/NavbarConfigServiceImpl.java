@@ -1,5 +1,6 @@
 package mianjingbay.forum.service.config.service.impl;
 
+import mianjingbay.forum.core.config.CommunityFeatures;
 import mianjingbay.forum.api.model.event.ConfigRefreshEvent;
 import mianjingbay.forum.api.model.exception.ExceptionUtil;
 import mianjingbay.forum.api.model.vo.config.NavbarConfigDTO;
@@ -34,6 +35,9 @@ public class NavbarConfigServiceImpl implements NavbarConfigService {
     private NavbarConfigProperties properties;
 
     @Autowired
+    private CommunityFeatures features;
+
+    @Autowired
     private ConfigDao configDao;
 
     @Override
@@ -46,6 +50,7 @@ public class NavbarConfigServiceImpl implements NavbarConfigService {
         return getConfig().getItems().stream()
                 .filter(item -> !Boolean.FALSE.equals(item.getEnabled()))
                 .filter(this::isSafeToRender)
+                .filter(item -> features.isAiEnabled() || !item.getUrl().matches("/chat(?:[/?#].*)?"))
                 .filter(item -> !isUpstreamPromotion(item))
                 .collect(Collectors.toList());
     }

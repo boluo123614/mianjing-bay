@@ -1,5 +1,6 @@
 package mianjingbay.forum.web.front.comment.rest;
 
+import mianjingbay.forum.core.config.CommunityFeatures;
 import mianjingbay.forum.api.model.context.ReqInfoContext;
 import mianjingbay.forum.api.model.enums.ChatAnswerTypeEnum;
 import mianjingbay.forum.api.model.enums.DocumentTypeEnum;
@@ -62,6 +63,9 @@ import java.util.concurrent.atomic.AtomicInteger;
 @RestController
 @RequestMapping(path = "comment/api")
 public class CommentRestController {
+    @Autowired
+    private CommunityFeatures features;
+
     @Autowired
     private ArticleReadService articleReadService;
 
@@ -195,6 +199,11 @@ public class CommentRestController {
         });
         emitter.onError(e -> closed.set(true));
 
+        if (!features.isAiEnabled()) {
+            sendAiEvent(emitter, HighlightAiStreamEvent.error(requestId, null, "AI 评论未启用"));
+            emitter.complete();
+            return emitter;
+        }
         AiBotEnum bot = req == null ? null : parseAiBot(req.getBot());
         if (req == null) {
             sendAiEvent(emitter, HighlightAiStreamEvent.error(requestId, null, "划线 AI 请求参数不完整"));
@@ -310,6 +319,11 @@ public class CommentRestController {
         emitter.onError(e -> closed.set(true));
 
         String requestId = req == null ? String.valueOf(System.currentTimeMillis()) : StringUtils.defaultIfBlank(req.getRequestId(), String.valueOf(System.currentTimeMillis()));
+        if (!features.isAiEnabled()) {
+            sendAiEvent(emitter, HighlightAiStreamEvent.error(requestId, null, "AI 评论未启用"));
+            emitter.complete();
+            return emitter;
+        }
         AiBotEnum bot = req == null ? null : parseAiBot(req.getBot());
         if (req == null) {
             sendAiEvent(emitter, HighlightAiStreamEvent.error(requestId, null, "AI 评论请求参数不完整"));

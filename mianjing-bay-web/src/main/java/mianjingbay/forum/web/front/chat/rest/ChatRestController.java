@@ -1,5 +1,7 @@
 package mianjingbay.forum.web.front.chat.rest;
 
+import mianjingbay.forum.core.config.CommunityFeatures;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import mianjingbay.forum.api.model.context.ReqInfoContext;
 import mianjingbay.forum.api.model.enums.ai.AISourceEnum;
 import mianjingbay.forum.api.model.vo.ResVo;
@@ -33,6 +35,7 @@ import java.util.Map;
  */
 @Slf4j
 @RestController
+@ConditionalOnProperty(name = CommunityFeatures.AI, havingValue = "true")
 public class ChatRestController {
     @Autowired
     private WsAnswerHelper answerHelper;

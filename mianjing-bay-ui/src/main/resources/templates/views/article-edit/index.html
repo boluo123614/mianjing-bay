@@ -7,9 +7,9 @@
 <link rel="stylesheet" href="/editormd/css/editormd.css" th:href="${global.siteInfo.oss + '/editormd/css/editormd.css'}" />
 <link rel="stylesheet" href="/css/views/article-edit.css" th:href="${global.siteInfo.oss + '/css/views/article-edit.css'}" />
 <script src="/editormd/editormd.js" th:src="${global.siteInfo.oss + '/editormd/editormd.js'}"></script>
-<script src="/aliyun-vod/lib/es6-promise.min.js" th:src="${global.siteInfo.oss + '/aliyun-vod/lib/es6-promise.min.js'}"></script>
-<script src="/aliyun-vod/lib/aliyun-oss-sdk-6.17.1.min.js" th:src="${global.siteInfo.oss + '/aliyun-vod/lib/aliyun-oss-sdk-6.17.1.min.js'}"></script>
-<script src="/aliyun-vod/aliyun-upload-sdk-1.5.7.min.js" th:src="${global.siteInfo.oss + '/aliyun-vod/aliyun-upload-sdk-1.5.7.min.js'}"></script>
+<script th:if="${global.vodUpload}" src="/aliyun-vod/lib/es6-promise.min.js" th:src="${global.siteInfo.oss + '/aliyun-vod/lib/es6-promise.min.js'}"></script>
+<script th:if="${global.vodUpload}" src="/aliyun-vod/lib/aliyun-oss-sdk-6.17.1.min.js" th:src="${global.siteInfo.oss + '/aliyun-vod/lib/aliyun-oss-sdk-6.17.1.min.js'}"></script>
+<script th:if="${global.vodUpload}" src="/aliyun-vod/aliyun-upload-sdk-1.5.7.min.js" th:src="${global.siteInfo.oss + '/aliyun-vod/aliyun-upload-sdk-1.5.7.min.js'}"></script>
 <!-- 🔥 Moveable 库（图片缩放功能依赖） -->
 <script src="/js/lib/moveable.min.js" th:src="${global.siteInfo.oss + '/js/lib/moveable.min.js'}"></script>
 <!-- 🔥 图片拖拽缩放模块 -->
@@ -308,6 +308,17 @@
 </div>
 
 
+<template id="vod-upload-panel" th:if="${global.vodUpload}">
+  <div style="margin-bottom: 20px; padding: 14px; border: 1px solid #eee; border-radius: 6px; background: #fafafa;">
+    <div style="font-size: 14px; color: #333; margin-bottom: 10px;">上传本地视频到阿里云 VOD</div>
+    <input type="file" id="aliyunVodFile" accept="video/*,audio/*" style="display: none;" />
+    <div style="display: flex; align-items: center; gap: 10px;">
+      <button id="aliyunVodSelectBtn" style="padding: 8px 16px; border: 1px solid #ff6b81; background: #fff; color: #ff6b81; border-radius: 4px; cursor: pointer; font-size: 14px;">选择并上传</button>
+      <span id="aliyunVodProgress" style="font-size: 13px; color: #666;"></span>
+    </div>
+  </div>
+  <div style="height: 1px; background: #eee; margin-bottom: 18px;"></div>
+</template>
 <script th:inline="javascript">
   // 一些 jQuery 对象
   let pic = $("#pic"),tagSelect = $('#tag-select'),
@@ -597,15 +608,7 @@
           <div class="video-dialog-overlay" style="position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.5); z-index: 9999; display: flex; align-items: center; justify-content: center;">
             <div class="video-dialog-content" style="background: white; padding: 24px; border-radius: 8px; width: 90%; max-width: 500px; box-shadow: 0 4px 12px rgba(0,0,0,0.15);">
               <h3 style="margin: 0 0 20px 0; font-size: 18px; font-weight: 600;">插入视频</h3>
-              <div style="margin-bottom: 20px; padding: 14px; border: 1px solid #eee; border-radius: 6px; background: #fafafa;">
-                <div style="font-size: 14px; color: #333; margin-bottom: 10px;">上传本地视频到阿里云 VOD</div>
-                <input type="file" id="aliyunVodFile" accept="video/*,audio/*" style="display: none;" />
-                <div style="display: flex; align-items: center; gap: 10px;">
-                  <button id="aliyunVodSelectBtn" style="padding: 8px 16px; border: 1px solid #ff6b81; background: #fff; color: #ff6b81; border-radius: 4px; cursor: pointer; font-size: 14px;">选择并上传</button>
-                  <span id="aliyunVodProgress" style="font-size: 13px; color: #666;"></span>
-                </div>
-              </div>
-              <div style="height: 1px; background: #eee; margin-bottom: 18px;"></div>
+              ${document.getElementById('vod-upload-panel')?.innerHTML || ''}
               <div style="margin-bottom: 16px;">
                 <label style="display: block; margin-bottom: 8px; font-size: 14px; color: #666;">视频平台：</label>
                 <select id="videoPlatform" style="width: 100%; padding: 8px 12px; border: 1px solid #ddd; border-radius: 4px; font-size: 14px;">

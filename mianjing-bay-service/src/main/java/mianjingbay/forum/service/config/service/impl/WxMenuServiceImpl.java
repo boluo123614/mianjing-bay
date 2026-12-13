@@ -1,5 +1,7 @@
 package mianjingbay.forum.service.config.service.impl;
 
+import org.springframework.beans.factory.annotation.Autowired;
+import mianjingbay.forum.core.config.CommunityFeatures;
 import cn.hutool.http.HttpRequest;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import mianjingbay.forum.api.model.context.ReqInfoContext;
@@ -68,6 +70,9 @@ import java.util.UUID;
 @Service
 @Slf4j
 public class WxMenuServiceImpl implements WxMenuService {
+    @Autowired
+    private CommunityFeatures features;
+
     private static final String DRAFT_KEY = "wx.menu.default";
     private static final String BUNDLE_KEY = "wx.menu.bundle";
     private static final String DEFAULT_COMMENT = "微信自定义菜单草稿";
@@ -403,6 +408,10 @@ public class WxMenuServiceImpl implements WxMenuService {
     public WxMenuPreviewAiResDTO previewAi(WxMenuPreviewAiReq req) {
         WxMenuPreviewAiResDTO res = new WxMenuPreviewAiResDTO();
         res.setSuccess(false);
+        if (!features.isAiEnabled()) {
+            res.setErrorMsg("AI 回复未启用");
+            return res;
+        }
         if (req == null || StringUtils.isBlank(req.getContent())) {
             res.setErrorMsg("content 不能为空");
             return res;

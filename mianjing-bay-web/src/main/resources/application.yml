@@ -1,5 +1,8 @@
 # Modified for InterviewPrepBay: deployment credentials use environment variables.
 mianjing-bay:
+  features:
+    ai-interactions-enabled: ${MIANJING_BAY_AI_INTERACTIONS_ENABLED:false}
+    vod-upload-enabled: ${MIANJING_BAY_VOD_UPLOAD_ENABLED:false}
   invite:
     redemption-enabled: ${MIANJING_BAY_INVITE_REDEMPTION_ENABLED:false}
 

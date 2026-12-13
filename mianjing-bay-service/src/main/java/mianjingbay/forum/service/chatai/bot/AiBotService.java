@@ -1,5 +1,6 @@
 package mianjingbay.forum.service.chatai.bot;
 
+import mianjingbay.forum.core.config.CommunityFeatures;
 import mianjingbay.forum.api.model.context.ReqInfoContext;
 import mianjingbay.forum.api.model.enums.ChatAnswerTypeEnum;
 import mianjingbay.forum.api.model.enums.ai.AiBotEnum;
@@ -34,6 +35,9 @@ import java.util.function.Consumer;
 @Component
 @Slf4j
 public class AiBotService {
+    @Autowired
+    private CommunityFeatures features;
+
 
     private static final String STREAM_FAILURE_MESSAGE = "AI 回复生成失败，请稍后再试";
 
@@ -57,6 +61,9 @@ public class AiBotService {
      */
     @EventListener(ApplicationReadyEvent.class)
     public void initBotUser() {
+        if (!features.isAiEnabled()) {
+            return;
+        }
         for (AiBotEnum bot : AiBotEnum.values()) {
             BaseUserInfoDTO user = userService.queryUserByLoginName(bot.getUserName());
             String avatarUrl = buildAvatarUrl(bot.getAvatar());

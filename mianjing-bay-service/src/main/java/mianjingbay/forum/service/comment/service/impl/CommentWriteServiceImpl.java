@@ -1,5 +1,6 @@
 package mianjingbay.forum.service.comment.service.impl;
 
+import mianjingbay.forum.core.config.CommunityFeatures;
 import mianjingbay.forum.api.model.enums.NotifyTypeEnum;
 import mianjingbay.forum.api.model.enums.YesOrNoEnum;
 import mianjingbay.forum.api.model.enums.ai.AiBotEnum;
@@ -39,6 +40,9 @@ import java.util.function.Supplier;
 @Slf4j
 @Service
 public class CommentWriteServiceImpl implements CommentWriteService {
+    @Autowired
+    private CommunityFeatures features;
+
 
     @Autowired
     private CommentDao commentDao;
@@ -124,7 +128,7 @@ public class CommentWriteServiceImpl implements CommentWriteService {
         userFootWriteService.saveCommentFoot(commentDO, article.getUserId(), parentUser);
 
         // 3. 触发杠精机器人
-        if (!Boolean.TRUE.equals(commentSaveReq.getSkipAiTrigger())) {
+        if (features.isAiEnabled() && !Boolean.TRUE.equals(commentSaveReq.getSkipAiTrigger())) {
             this.aiBotTrigger(commentDO, parentComment);
         }
 
