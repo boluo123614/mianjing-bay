@@ -1,5 +1,6 @@
 package mianjingbay.forum.service.comment;
 
+import mianjingbay.forum.service.article.service.ArticleReadService;
 import mianjingbay.forum.api.model.exception.ForumException;
 import mianjingbay.forum.api.model.vo.comment.dto.HighlightDto;
 import mianjingbay.forum.core.util.JsonUtil;
@@ -21,6 +22,7 @@ class HighlightRelocationTest {
     @BeforeEach
     void setUp() {
         ReflectionTestUtils.setField(service, "commentDao", dao);
+        ReflectionTestUtils.setField(service, "articleReadService", mock(ArticleReadService.class));
         row.setId(3L);
         row.setUserId(7L);
         row.setArticleId(2L);

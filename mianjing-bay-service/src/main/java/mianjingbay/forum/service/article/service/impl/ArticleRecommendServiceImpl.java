@@ -41,6 +41,7 @@ public class ArticleRecommendServiceImpl implements ArticleRecommendService {
      */
     @Override
     public PageListVo<ArticleDTO> relatedRecommend(Long articleId, PageParam page) {
+        articleReadService.requireInteraction(articleId);
         ArticleDO article = articleDao.getById(articleId);
         if (article == null) {
             return PageListVo.emptyVo();

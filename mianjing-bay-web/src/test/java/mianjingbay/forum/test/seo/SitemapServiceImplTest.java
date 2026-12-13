@@ -135,7 +135,7 @@ public class SitemapServiceImplTest {
         ArticleDO columnArticle = new ArticleDO();
         columnArticle.setId(13L);
         columnArticle.setTitle("Column");
-        when(articleDao.listByIds(any())).thenReturn(Arrays.asList(canonical, legacy, columnArticle));
+        when(articleDao.listPublished(any())).thenReturn(Arrays.asList(canonical, legacy, columnArticle));
         ColumnArticleDO column = new ColumnArticleDO();
         column.setColumnId(9L);
         column.setSection(2);

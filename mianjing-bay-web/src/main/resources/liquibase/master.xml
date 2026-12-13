@@ -11,4 +11,5 @@
     <include file="liquibase/changelog/003_invite_code_issuance.xml" relativeToChangelogFile="false"/>
     <include file="liquibase/changelog/004_content_slug_claim.xml" relativeToChangelogFile="false"/>
 
+    <include file="liquibase/changelog/005_article_lifecycle.xml" relativeToChangelogFile="false"/>
 </databaseChangeLog>

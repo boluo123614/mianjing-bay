@@ -1,5 +1,7 @@
 package mianjingbay.forum.service.comment.service.impl;
 
+import mianjingbay.forum.service.article.repository.dao.ArticleDao;
+import mianjingbay.forum.service.article.service.ArticleAccess;
 import com.baomidou.mybatisplus.core.toolkit.CollectionUtils;
 import mianjingbay.forum.api.model.context.ReqInfoContext;
 import mianjingbay.forum.api.model.enums.DocumentTypeEnum;
@@ -46,6 +48,17 @@ public class CommentReadServiceImpl implements CommentReadService {
     private CommentDao commentDao;
 
     @Autowired
+    private ArticleDao articles;
+
+    @Autowired
+    private ArticleAccess access;
+
+    private boolean canReadComments(Long articleId) {
+        ArticleAccess.Decision decision = access.decide(articles.getById(articleId), false);
+        return decision != null && decision.full();
+    }
+
+    @Autowired
     private UserService userService;
 
     @Autowired
@@ -67,6 +80,9 @@ public class CommentReadServiceImpl implements CommentReadService {
 
     @Override
     public List<TopCommentDTO> getArticleComments(Long articleId, PageParam page) {
+        if (!canReadComments(articleId)) {
+            return Collections.emptyList();
+        }
         // 1.查询一级评论
         List<CommentDO> comments = commentDao.listTopCommentList(articleId, page);
         if (CollectionUtils.isEmpty(comments)) {
@@ -204,6 +220,9 @@ public class CommentReadServiceImpl implements CommentReadService {
      */
     @Override
     public TopCommentDTO queryHotComment(Long articleId) {
+        if (!canReadComments(articleId)) {
+            return null;
+        }
         CommentDO comment = commentDao.getHotComment(articleId);
         if (comment == null || Objects.equals(comment.getDeleted(), YesOrNoEnum.YES.getCode())) {
             return null;
@@ -215,6 +234,9 @@ public class CommentReadServiceImpl implements CommentReadService {
 
     @Override
     public List<TopCommentDTO> queryHighlightComments(Long articleId) {
+        if (!canReadComments(articleId)) {
+            return Collections.emptyList();
+        }
         List<CommentDO> comments = commentDao.listHighlightCommentList(articleId);
         if (CollectionUtils.isEmpty(comments)) {
             return Collections.emptyList();
@@ -235,6 +257,9 @@ public class CommentReadServiceImpl implements CommentReadService {
 
     @Override
     public int queryTopCommentCount(Long articleId) {
+        if (!canReadComments(articleId)) {
+            return 0;
+        }
         return commentDao.topCommentCount(articleId);
     }
 
@@ -280,7 +305,8 @@ public class CommentReadServiceImpl implements CommentReadService {
         SubCommentListVO result = new SubCommentListVO();
 
         // 1. 查询子评论总数
-        int total = countSubComments(topCommentId);
+        CommentDO topComment = commentDao.getById(topCommentId);
+        int total = topComment != null && canReadComments(topComment.getArticleId()) ? countSubComments(topCommentId) : 0;
         result.setTotal(total);
 
         if (total == 0) {
@@ -308,7 +334,6 @@ public class CommentReadServiceImpl implements CommentReadService {
 
         // 5. 构建父子关系（用于设置parentContent）
         // 获取一级评论信息
-        CommentDO topComment = commentDao.getById(topCommentId);
         if (topComment != null) {
             sanitizeCommentContents(Collections.singletonList(topComment), bypassCache);
             // 查询所有子评论（不分页）用于构建回复关系
@@ -353,7 +378,7 @@ public class CommentReadServiceImpl implements CommentReadService {
     @Override
     public TopCommentDTO queryTopComments(Long commentId) {
         CommentDO topComment = commentDao.getById(commentId);
-        if (topComment == null) {
+        if (topComment == null || !canReadComments(topComment.getArticleId())) {
             return null;
         }
         return buildTopCommentInfo(topComment);

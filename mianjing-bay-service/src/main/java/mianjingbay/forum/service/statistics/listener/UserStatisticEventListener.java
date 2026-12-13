@@ -93,7 +93,7 @@ public class UserStatisticEventListener {
     @EventListener(ArticleMsgEvent.class)
     public void publishArticleListener(ArticleMsgEvent<ArticleDO> event) {
         ArticleEventEnum type = event.getType();
-        if (type == ArticleEventEnum.ONLINE || type == ArticleEventEnum.OFFLINE || type == ArticleEventEnum.DELETE) {
+        if (type != ArticleEventEnum.CREATE && type != ArticleEventEnum.UPDATED) {
             Long userId = event.getContent().getUserId();
             int count = articleDao.countArticleByUser(userId);
             RedisClient.hSet(CountConstants.USER_STATISTIC_INFO + userId, CountConstants.ARTICLE_COUNT, count);

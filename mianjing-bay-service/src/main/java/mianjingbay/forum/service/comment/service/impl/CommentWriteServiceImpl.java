@@ -56,6 +56,7 @@ public class CommentWriteServiceImpl implements CommentWriteService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public Long saveComment(CommentSaveReq commentSaveReq) {
+        articleReadService.requireInteraction(commentSaveReq.getArticleId());
         sensitiveService.contains(commentSaveReq.getCommentContent());
         // 保存评论
         CommentDO comment;
@@ -69,6 +70,7 @@ public class CommentWriteServiceImpl implements CommentWriteService {
 
     @Override
     public HighlightDto relocateHighlight(Long articleId, Long commentId, Long userId, HighlightDto selection) {
+        articleReadService.requireInteraction(articleId);
         if (selection == null || StringUtils.isBlank(selection.getSelectedText()) || selection.getTextStart() == null
                 || selection.getTextStart() < 0 || StringUtils.isBlank(selection.getTextFingerprint())) {
             throw ExceptionUtil.of(StatusEnum.ILLEGAL_ARGUMENTS_MIXED, "请选择新版正文中的文字");
@@ -102,6 +104,9 @@ public class CommentWriteServiceImpl implements CommentWriteService {
     private CommentDO addComment(CommentSaveReq commentSaveReq) {
         // 0.获取父评论信息，校验是否存在
         CommentDO parentComment = getParentCommentUser(commentSaveReq.getParentCommentId());
+        if (parentComment != null && !Objects.equals(parentComment.getArticleId(), commentSaveReq.getArticleId())) {
+            throw ExceptionUtil.of(StatusEnum.COMMENT_NOT_EXISTS, parentComment.getId());
+        }
         Long parentUser = parentComment == null ? null : parentComment.getUserId();
 
         // 1. 保存评论内容
@@ -135,7 +140,7 @@ public class CommentWriteServiceImpl implements CommentWriteService {
     private CommentDO updateComment(CommentSaveReq commentSaveReq) {
         // 更新评论
         CommentDO commentDO = commentDao.getById(commentSaveReq.getCommentId());
-        if (commentDO == null) {
+        if (commentDO == null || !Objects.equals(commentDO.getArticleId(), commentSaveReq.getArticleId())) {
             throw ExceptionUtil.of(StatusEnum.COMMENT_NOT_EXISTS, commentSaveReq.getCommentId());
         }
         if (!Objects.equals(commentDO.getUserId(), commentSaveReq.getUserId())) {
@@ -221,7 +226,7 @@ public class CommentWriteServiceImpl implements CommentWriteService {
         }
 
         // 评论中，@了机器人，那么开启评论对线模式
-        if (trigger) {
+        if (trigger && articleReadService.hasPublicBody(comment.getArticleId())) {
             log.info("评论「{}」 开启了AI机器人:{}", comment, botEnum);
             // sourceBizId: 主要用于构建聊天对话，以顶级评论 + 用户id作为唯一标识
             // 避免出现一个顶级评论开启对线，后续的回复中有其他用户参与进来时，因为用户id不同，这样传递给大模型的上下文就不会出现交叉

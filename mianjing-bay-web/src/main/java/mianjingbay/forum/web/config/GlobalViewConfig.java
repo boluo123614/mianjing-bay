@@ -1,5 +1,6 @@
 package mianjingbay.forum.web.config;
 
+import mianjingbay.forum.service.article.service.ArticleAccess;
 import mianjingbay.forum.api.model.util.cdn.CdnUtil;
 import lombok.Data;
 import org.apache.commons.lang3.StringUtils;
@@ -15,7 +16,7 @@ import java.util.regex.Pattern;
 @Data
 @ConfigurationProperties(prefix = "view.site")
 @Component
-public class GlobalViewConfig {
+public class GlobalViewConfig implements ArticleAccess.PreviewSettings {
     private static final Pattern UPSTREAM_DEFAULT_AVATAR =
             Pattern.compile("https://cdn\\.tobebetterjavaer\\.com/paicoding/avatar/[0-9]{4}\\.png");
 

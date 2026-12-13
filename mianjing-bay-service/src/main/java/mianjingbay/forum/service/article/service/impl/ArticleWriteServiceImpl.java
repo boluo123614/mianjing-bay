@@ -1,8 +1,9 @@
 package mianjingbay.forum.service.article.service.impl;
 
+import mianjingbay.forum.service.article.service.ArticleAccess;
 import mianjingbay.forum.api.model.context.ReqInfoContext;
 import mianjingbay.forum.api.model.enums.*;
-import mianjingbay.forum.api.model.event.ArticleMsgEvent;
+import mianjingbay.forum.service.article.service.ArticleLifecycle;
 import mianjingbay.forum.api.model.exception.ExceptionUtil;
 import mianjingbay.forum.api.model.vo.article.ArticlePostReq;
 import mianjingbay.forum.api.model.vo.constants.StatusEnum;
@@ -10,7 +11,7 @@ import mianjingbay.forum.api.model.vo.user.dto.BaseUserInfoDTO;
 import mianjingbay.forum.core.permission.UserRole;
 import mianjingbay.forum.core.senstive.SensitiveService;
 import mianjingbay.forum.core.util.NumUtil;
-import mianjingbay.forum.core.util.SpringUtil;
+import org.springframework.transaction.annotation.Transactional;
 import mianjingbay.forum.service.article.conveter.ArticleConverter;
 import mianjingbay.forum.service.article.repository.dao.ArticleDao;
 import mianjingbay.forum.service.article.repository.dao.ArticleTagDao;
@@ -83,7 +84,15 @@ public class ArticleWriteServiceImpl implements ArticleWriteService {
      */
     @Override
     public Long saveArticle(ArticlePostReq req, Long author) {
+        if (req.deleted() || (req.getStatus() != null && PushStatusEnum.formCode(req.getStatus()).getCode() != req.getStatus())
+                || (req.getReadType() != null && ArticleReadTypeEnum.typeOf(req.getReadType()) == null)) {
+            throw ExceptionUtil.of(StatusEnum.ILLEGAL_ARGUMENTS_MIXED, "文章状态或阅读方式无效");
+        }
         ArticleDO article = ArticleConverter.toArticleDo(req, author);
+        if (author != null && !ArticleAccess.isManager()) {
+            // 前台只表达保存或提交意图，不能以后台 status 覆盖状态流转。
+            article.setStatus(req.pushStatus().getCode());
+        }
         String content = imageService.mdImgReplace(req.getContent());
         if (!canBypassArticlePublishModeration(author)) {
             recordSensitiveHits(req.getTitle(), req.getSummary(), content);
@@ -96,11 +105,11 @@ public class ArticleWriteServiceImpl implements ArticleWriteService {
                     articleId = insertArticle(article, req.getUrlSlug(), content, req.getTagIds());
                     log.info("文章发布成功! title={}", req.getTitle());
                 } else {
-                    keepArticleIdentity(article, req, author);
-                    articleId = updateArticle(article, content, req.getTagIds());
+                    ArticleDO stored = keepArticleIdentity(article, req, author);
+                    articleId = updateArticle(stored, article, content, req.getTagIds());
                     log.info("文章更新成功！ title={}", article.getTitle());
                 }
-                if (req.getColumnId() != null) {
+                if (!NumUtil.nullOrZero(req.getColumnId())) {
                     // 更新文章对应的专栏信息
                     columnSettingService.saveColumnArticle(articleId, req.getColumnId());
                 }
@@ -109,7 +118,7 @@ public class ArticleWriteServiceImpl implements ArticleWriteService {
         });
     }
 
-    private void keepArticleIdentity(ArticleDO article, ArticlePostReq req, Long author) {
+    private ArticleDO keepArticleIdentity(ArticleDO article, ArticlePostReq req, Long author) {
         ArticleDO stored = articleDao.getByIdForUpdate(article.getId());
         if (stored == null || Objects.equals(stored.getDeleted(), YesOrNoEnum.YES.getCode())) {
             throw ExceptionUtil.of(StatusEnum.ARTICLE_NOT_EXISTS, article.getId());
@@ -121,6 +130,8 @@ public class ArticleWriteServiceImpl implements ArticleWriteService {
         contentSlugService.requireUnchangedArticleSlug(stored.getUrlSlug(), req.getUrlSlug());
         article.setUrlSlug(stored.getUrlSlug());
         article.setUserId(stored.getUserId());
+        article.setPublishedOnce(stored.getPublishedOnce());
+        article.setReviewRequired(ArticleLifecycle.requiresReview(stored));
         if (req.getReadType() == null) {
             article.setReadType(stored.getReadType());
         }
@@ -133,6 +144,7 @@ public class ArticleWriteServiceImpl implements ArticleWriteService {
                 article.setPayWay(stored.getPayWay());
             }
         }
+        return stored;
     }
 
     /**
@@ -151,6 +163,9 @@ public class ArticleWriteServiceImpl implements ArticleWriteService {
         }
 
         // 让现有 AUTO_INCREMENT 主键分配 ID，Slug 与文章同事务提交。
+        article.setPublishedOnce(false);
+        article.setReviewRequired(false);
+        ArticleEventEnum event = ArticleLifecycle.transition(article, null);
         article.setId(null);
         article.setUrlSlug("");
         if (!articleDao.save(article) || article.getId() == null) {
@@ -168,15 +183,9 @@ public class ArticleWriteServiceImpl implements ArticleWriteService {
         // 发布文章，阅读计数+1
         userFootService.saveOrUpdateUserFoot(DocumentTypeEnum.ARTICLE, articleId, article.getUserId(), article.getUserId(), OperateTypeEnum.READ);
 
-        // todo 事件发布这里可以进行优化，一次发送多个事件？ 或者借助bit知识点来表示多种事件状态
         // 发布文章创建事件
-        SpringUtil.publishEvent(new ArticleMsgEvent<>(this, ArticleEventEnum.CREATE, article));
-        // 文章直接上线时，发布上线事件
-        if (Objects.equals(article.getStatus(), PushStatusEnum.ONLINE.getCode())) {
-            SpringUtil.publishEvent(new ArticleMsgEvent<>(this, ArticleEventEnum.ONLINE, article));
-        } else if (Objects.equals(article.getStatus(), PushStatusEnum.REVIEW.getCode())) {
-            SpringUtil.publishEvent(new ArticleMsgEvent<>(this, ArticleEventEnum.REVIEW, article));
-        }
+        ArticleLifecycle.afterCommit(ArticleEventEnum.CREATE, article);
+        ArticleLifecycle.afterCommit(event, article);
         return articleId;
     }
 
@@ -188,32 +197,26 @@ public class ArticleWriteServiceImpl implements ArticleWriteService {
      * @param tags
      * @return
      */
-    private Long updateArticle(ArticleDO article, String content, Set<Long> tags) {
-        // fixme 待补充文章的历史版本支持：若文章处于审核状态，则直接更新上一条记录；否则新插入一条记录
-        boolean review = article.getStatus().equals(PushStatusEnum.REVIEW.getCode());
-        if (needToReview(article)) {
+    private Long updateArticle(ArticleDO stored, ArticleDO article, String content, Set<Long> tags) {
+        boolean editingReview = stored.getStatus() == PushStatusEnum.REVIEW.getCode();
+        if (needToReview(article) || (article.getStatus() == PushStatusEnum.ONLINE.getCode()
+                && Boolean.TRUE.equals(article.getReviewRequired()))) {
             article.setStatus(PushStatusEnum.REVIEW.getCode());
         }
+        ArticleEventEnum event = ArticleLifecycle.transition(article, stored.getStatus());
         // 更新文章
         article.setUpdateTime(new Date());
         articleDao.updateById(article);
 
         // 更新内容
-        articleDao.updateArticleContent(article.getId(), content, review);
+        articleDao.updateArticleContent(article.getId(), content, editingReview);
 
         // 标签更新
         if (tags != null && !tags.isEmpty()) {
             articleTagDao.updateTags(article.getId(), tags);
         }
 
-        // 发布文章待审核事件
-        if (article.getStatus() == PushStatusEnum.ONLINE.getCode()) {
-            // 修改之后依然直接上线 （对于白名单作者而言）
-            SpringUtil.publishEvent(new ArticleMsgEvent<>(this, ArticleEventEnum.ONLINE, article));
-        } else if (review) {
-            // 非白名单作者，修改再审核中的文章，依然是待审核状态
-            SpringUtil.publishEvent(new ArticleMsgEvent<>(this, ArticleEventEnum.REVIEW, article));
-        }
+        ArticleLifecycle.afterCommit(event, article);
         return article.getId();
     }
 
@@ -224,8 +227,9 @@ public class ArticleWriteServiceImpl implements ArticleWriteService {
      * @param articleId
      */
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public void deleteArticle(Long articleId, Long loginUserId) {
-        ArticleDO dto = articleDao.getById(articleId);
+        ArticleDO dto = articleDao.getByIdForUpdate(articleId);
         if (dto != null && !Objects.equals(dto.getUserId(), loginUserId)) {
             // 没有权限
             throw ExceptionUtil.of(StatusEnum.FORBID_ERROR_MIXED, "请确认文章是否属于您!");
@@ -236,7 +240,7 @@ public class ArticleWriteServiceImpl implements ArticleWriteService {
             articleDao.updateById(dto);
 
             // 发布文章删除事件
-            SpringUtil.publishEvent(new ArticleMsgEvent<>(this, ArticleEventEnum.DELETE, dto));
+            ArticleLifecycle.afterCommit(ArticleEventEnum.DELETE, dto);
         }
     }
 

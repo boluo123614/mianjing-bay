@@ -18,6 +18,8 @@ public enum ArticleEventEnum {
     REVIEW(3, "审核"),
     DELETE(4, "删除"),
     OFFLINE(5, "下线"),
+    UPDATED(6, "在线更新"),
+    REPUBLISHED(7, "重新上线"),
     ;
 
 

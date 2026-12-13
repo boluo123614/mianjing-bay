@@ -55,7 +55,6 @@ import mianjingbay.forum.service.comment.service.CommentWriteService;
 import mianjingbay.forum.service.user.service.UserFootService;
 import mianjingbay.forum.service.user.service.UserRelationService;
 import mianjingbay.forum.service.user.service.UserService;
-import mianjingbay.forum.web.front.article.extra.ArticleReadViewServiceExtend;
 import mianjingbay.forum.web.front.miniprogram.service.WxMiniProgramAuthService;
 import org.apache.commons.lang3.StringEscapeUtils;
 import org.apache.commons.lang3.StringUtils;
@@ -98,7 +97,6 @@ public class WxMiniProgramRestController {
     private final UserFootService userFootService;
     private final UserRelationService userRelationService;
     private final UserService userService;
-    private final ArticleReadViewServiceExtend articleReadViewServiceExtend;
 
     public WxMiniProgramRestController(WxMiniProgramAuthService authService,
                                        ArticleReadService articleReadService,
@@ -108,8 +106,7 @@ public class WxMiniProgramRestController {
                                        CommentWriteService commentWriteService,
                                        UserFootService userFootService,
                                        UserRelationService userRelationService,
-                                       UserService userService,
-                                       ArticleReadViewServiceExtend articleReadViewServiceExtend) {
+                                       UserService userService) {
         this.authService = authService;
         this.articleReadService = articleReadService;
         this.articleWriteService = articleWriteService;
@@ -119,7 +116,6 @@ public class WxMiniProgramRestController {
         this.userFootService = userFootService;
         this.userRelationService = userRelationService;
         this.userService = userService;
-        this.articleReadViewServiceExtend = articleReadViewServiceExtend;
     }
 
     @PostMapping(path = "auth/login")
@@ -266,9 +262,6 @@ public class WxMiniProgramRestController {
             return ResVo.fail(StatusEnum.ARTICLE_NOT_EXISTS, articleId);
         }
         fillAuthorInfo(article);
-        // 根据文章阅读权限（登录/付费/星球）截断内容：未达权限时返回预览片段并置 canRead=false
-        String content = articleReadViewServiceExtend.formatArticleReadType(article);
-        article.setContent(content);
         WxMiniArticleDetailDTO detail = toMiniDetail(article);
         detail.setFollowed(isFollowedByCurrentUser(article.getAuthor(), currentUser));
         return ResVo.ok(detail);
@@ -349,6 +342,7 @@ public class WxMiniProgramRestController {
             return ResVo.fail(StatusEnum.ARTICLE_NOT_EXISTS, articleId);
         }
 
+        articleReadService.requireInteraction(articleId);
         userFootService.favorArticleComment(DocumentTypeEnum.ARTICLE, articleId, article.getUserId(),
                 ReqInfoContext.getReqInfo().getUserId(), operate);
         return ResVo.ok(true);
@@ -525,6 +519,7 @@ public class WxMiniProgramRestController {
         if (!Objects.equals(comment.getArticleId(), articleId)) {
             return ResVo.fail(StatusEnum.ILLEGAL_ARGUMENTS_MIXED, "评论不属于当前文章");
         }
+        articleReadService.requireInteraction(articleId);
         userFootService.favorArticleComment(DocumentTypeEnum.COMMENT, commentId, comment.getUserId(),
                 ReqInfoContext.getReqInfo().getUserId(), operate);
         return articleComments(articleId, 1L, 10L);

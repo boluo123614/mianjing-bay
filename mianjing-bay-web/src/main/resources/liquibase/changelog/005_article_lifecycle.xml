@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+    http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-3.5.xsd">
+
+    <changeSet id="20261213_article_lifecycle" author="Codex" dbms="mysql">
+        <addColumn tableName="article">
+            <column name="review_required" type="BOOLEAN" remarks="管理下架后强制审核，历史离线记录按需送审"/>
+            <column name="published_once" type="BOOLEAN" remarks="是否曾上线，历史记录未知"/>
+        </addColumn>
+    </changeSet>
+</databaseChangeLog>

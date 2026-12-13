@@ -1,5 +1,7 @@
 package mianjingbay.forum.service.article.service.impl;
 
+import mianjingbay.forum.service.article.service.ArticleAccess;
+import org.springframework.transaction.annotation.Transactional;
 import mianjingbay.forum.api.model.enums.CollectionStatEnum;
 import mianjingbay.forum.api.model.enums.CommentStatEnum;
 import mianjingbay.forum.api.model.enums.DocumentTypeEnum;
@@ -60,6 +62,9 @@ public class ArticleReadServiceImpl implements ArticleReadService {
     private ArticleDao articleDao;
 
     @Autowired
+    private ArticleAccess access;
+
+    @Autowired
     private ArticleTagDao articleTagDao;
 
     @Autowired
@@ -109,16 +114,59 @@ public class ArticleReadServiceImpl implements ArticleReadService {
      * @return
      */
     @Override
+    @Transactional(readOnly = true)
     public String queryArticleContentForAI(Long articleId) {
+        requirePublicBody(articleId);
         return articleDao.findLatestDetail(articleId).getContent();
     }
 
     @Override
-    public ArticleDTO queryDetailArticleInfo(Long articleId) {
-        ArticleDTO article = articleDao.queryArticleDetail(articleId);
-        if (article == null) {
+    public void requirePublicBody(Long articleId) {
+        if (!hasPublicBody(articleId)) {
             throw ExceptionUtil.of(StatusEnum.ARTICLE_NOT_EXISTS, articleId);
         }
+    }
+
+    @Override
+    public boolean hasPublicBody(Long articleId) {
+        return hasPublicBody(articleDao.getById(articleId));
+    }
+
+    private boolean hasPublicBody(ArticleDO article) {
+        ArticleAccess.Decision decision = access.decide(article, true);
+        return decision != null && decision.full();
+    }
+
+    @Override
+    public void requireInteraction(Long articleId) {
+        ArticleDO article = articleDao.getById(articleId);
+        if (!ArticleAccess.online(article) || !access.require(article, articleId).full()) {
+            throw ExceptionUtil.of(StatusEnum.FORBID_ERROR_MIXED, "请先获得文章阅读权限");
+        }
+    }
+
+    @Override
+    public ArticleDTO queryArticleRoute(Long articleId) {
+        ArticleDO stored = articleDao.getById(articleId);
+        access.require(stored, articleId);
+        return ArticleConverter.toDto(stored);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public ArticleDTO queryDetailArticleInfo(Long articleId) {
+        ArticleDO stored = articleDao.getById(articleId);
+        if (stored == null || !Objects.equals(stored.getDeleted(), 0)
+                || (!ArticleAccess.owner(stored.getUserId()) && !ArticleAccess.isManager())) {
+            throw ExceptionUtil.of(StatusEnum.ARTICLE_NOT_EXISTS, articleId);
+        }
+        return loadDetail(stored);
+    }
+
+    private ArticleDTO loadDetail(ArticleDO stored) {
+        Long articleId = stored.getId();
+        ArticleDTO article = ArticleConverter.toDto(stored);
+        article.setContent(articleDao.findLatestDetail(articleId).getContent());
         // 更新分类相关信息
         CategoryDTO category = article.getCategory();
         category.setCategory(categoryService.queryCategoryName(category.getCategoryId()));
@@ -136,8 +184,17 @@ public class ArticleReadServiceImpl implements ArticleReadService {
      * @return
      */
     @Override
+    @Transactional
     public ArticleDTO queryFullArticleInfo(Long articleId, Long readUser) {
-        ArticleDTO article = queryDetailArticleInfo(articleId);
+        ArticleDO stored = articleDao.getById(articleId);
+        ArticleAccess.Decision decision = access.require(stored, articleId);
+        ArticleDTO article = loadDetail(stored);
+        decision.apply(article);
+        if (!ArticleAccess.online(stored)) {
+            article.setCount(countService.queryArticleStatisticInfo(articleId));
+            article.setPraisedUsers(Collections.emptyList());
+            return sanitizeArticleForDisplay(article);
+        }
 
         // 文章阅读计数+1
         countService.incrArticleReadCount(article.getAuthor(), articleId);
@@ -270,12 +327,12 @@ public class ArticleReadServiceImpl implements ArticleReadService {
         } else if (select == HomeSelectEnum.READ) {
             // 用户的阅读记录
             List<Long> articleIds = userFootService.queryUserReadArticleList(userId, pageParam);
-            records = CollectionUtils.isEmpty(articleIds) ? Collections.emptyList() : articleDao.listByIds(articleIds);
+            records = CollectionUtils.isEmpty(articleIds) ? Collections.emptyList() : articleDao.listPublished(articleIds);
             records = sortByIds(articleIds, records);
         } else if (select == HomeSelectEnum.COLLECTION) {
             // 用户的收藏列表
             List<Long> articleIds = userFootService.queryUserCollectionArticleList(userId, pageParam);
-            records = CollectionUtils.isEmpty(articleIds) ? Collections.emptyList() : articleDao.listByIds(articleIds);
+            records = CollectionUtils.isEmpty(articleIds) ? Collections.emptyList() : articleDao.listPublished(articleIds);
             records = sortByIds(articleIds, records);
         }
 
@@ -316,7 +373,7 @@ public class ArticleReadServiceImpl implements ArticleReadService {
         if (CollectionUtils.isEmpty(articleIds)) {
             return Collections.emptyList();
         }
-        List<ArticleDO> records = sortByIds(articleIds, articleDao.listByIds(articleIds));
+        List<ArticleDO> records = sortByIds(articleIds, articleDao.listPublished(articleIds));
         return records.stream()
                 .map(s -> new SimpleArticleDTO().setId(s.getId()).setAuthorId(s.getUserId()).setTitle(s.getTitle()))
                 .map(this::sanitizeSimpleArticleForDisplay)
@@ -327,10 +384,16 @@ public class ArticleReadServiceImpl implements ArticleReadService {
         if (CollectionUtils.isEmpty(articleIds)) {
             return PageListVo.emptyVo();
         }
-        List<ArticleDO> records = sortByIds(articleIds, articleDao.listByIds(articleIds));
+        List<ArticleDO> records = sortByIds(articleIds, articleDao.listPublished(articleIds));
         List<ArticleDTO> result = records.stream()
                 .map(this::fillArticleRelatedInfo)
-                .peek(article -> article.setSearchHit(highlights.get(article.getArticleId())))
+                // ES 片段可能来自旧版本。仅展示仍能在当前公开标题中核实的片段。
+                .peek(article -> {
+                    String hit = highlights.get(article.getArticleId());
+                    if (StringUtils.isNotBlank(hit) && StringUtils.contains(article.getTitle(), hit)) {
+                        article.setSearchHit(hit);
+                    }
+                })
                 .collect(Collectors.toList());
         return PageListVo.newVo(result, pageSize);
     }
@@ -368,7 +431,9 @@ public class ArticleReadServiceImpl implements ArticleReadService {
 
     @Override
     public PageListVo<ArticleDTO> buildArticleListVo(List<ArticleDO> records, long pageSize) {
-        List<ArticleDTO> result = records.stream().map(this::fillArticleRelatedInfo).collect(Collectors.toList());
+        List<ArticleDTO> result = records.stream()
+                .filter(row -> ArticleAccess.online(row) || ArticleAccess.owner(row.getUserId()))
+                .map(this::fillArticleRelatedInfo).collect(Collectors.toList());
         return PageListVo.newVo(result, pageSize);
     }
 
@@ -380,6 +445,9 @@ public class ArticleReadServiceImpl implements ArticleReadService {
      */
     private ArticleDTO fillArticleRelatedInfo(ArticleDO record) {
         ArticleDTO dto = ArticleConverter.toDto(record);
+        if (!Objects.equals(record.getReadType(), 0) || !hasPublicBody(record)) {
+            dto.setSummary(null);
+        }
         // 分类信息
         dto.getCategory().setCategory(categoryService.queryCategoryName(record.getCategoryId()));
         // 标签列表

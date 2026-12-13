@@ -4,7 +4,7 @@ import mianjingbay.forum.api.model.enums.ArticleEventEnum;
 import mianjingbay.forum.api.model.enums.OperateArticleEnum;
 import mianjingbay.forum.api.model.enums.PushStatusEnum;
 import mianjingbay.forum.api.model.enums.YesOrNoEnum;
-import mianjingbay.forum.api.model.event.ArticleMsgEvent;
+import mianjingbay.forum.service.article.service.ArticleLifecycle;
 import mianjingbay.forum.api.model.exception.ExceptionUtil;
 import mianjingbay.forum.api.model.vo.PageVo;
 import mianjingbay.forum.api.model.vo.article.AiSlugGenerateReq;
@@ -14,7 +14,6 @@ import mianjingbay.forum.api.model.vo.article.SearchArticleReq;
 import mianjingbay.forum.api.model.vo.article.dto.ArticleAdminDTO;
 import mianjingbay.forum.api.model.vo.article.dto.ArticleSearchSnippetDTO;
 import mianjingbay.forum.api.model.vo.constants.StatusEnum;
-import mianjingbay.forum.core.util.SpringUtil;
 import mianjingbay.forum.core.util.NumUtil;
 import mianjingbay.forum.service.article.conveter.ArticleStructMapper;
 import mianjingbay.forum.service.article.repository.dao.ArticleDao;
@@ -73,13 +72,13 @@ public class ArticleSettingServiceImpl implements ArticleSettingService {
     @Transactional(rollbackFor = Exception.class)
     @CacheEvict(key = "'sideBar_' + #req.articleId", cacheManager = "caffeineCacheManager", cacheNames = "article")
     public void updateArticle(ArticlePostReq req) {
-        if (req.getStatus() != PushStatusEnum.OFFLINE.getCode()
+        if (req.getStatus() == null || req.getStatus() != PushStatusEnum.OFFLINE.getCode()
                 && req.getStatus() != PushStatusEnum.ONLINE.getCode()
                 && req.getStatus() != PushStatusEnum.REVIEW.getCode()) {
             throw ExceptionUtil.of(StatusEnum.ILLEGAL_ARGUMENTS_MIXED, "发布状态不合法!");
         }
         ArticleDO article = articleDao.getByIdForUpdate(req.getArticleId());
-        if (article == null) {
+        if (article == null || article.getDeleted() == YesOrNoEnum.YES.getCode()) {
             throw ExceptionUtil.of(StatusEnum.RECORDS_NOT_EXISTS, "文章不存在!");
         }
         contentSlugService.requireUnchangedArticleSlug(article.getUrlSlug(), req.getUrlSlug());
@@ -90,23 +89,14 @@ public class ArticleSettingServiceImpl implements ArticleSettingService {
         if (StringUtils.isNotBlank(req.getShortTitle())) {
             article.setShortTitle(req.getShortTitle());
         }
-        ArticleEventEnum operateEvent = null;
-        if (req.getStatus() != null) {
-            article.setStatus(req.getStatus());
-            if (req.getStatus() == PushStatusEnum.OFFLINE.getCode()) {
-                operateEvent = ArticleEventEnum.OFFLINE;
-            } else if (req.getStatus() == PushStatusEnum.REVIEW.getCode()) {
-                operateEvent = ArticleEventEnum.REVIEW;
-            } else if (req.getStatus() == PushStatusEnum.ONLINE.getCode()) {
-                operateEvent = ArticleEventEnum.ONLINE;
-            }
+        Integer previous = article.getStatus();
+        article.setStatus(req.getStatus());
+        if (article.getStatus() != PushStatusEnum.ONLINE.getCode()) {
+            article.setReviewRequired(true);
         }
+        ArticleEventEnum event = ArticleLifecycle.transition(article, previous);
         articleDao.updateById(article);
-
-        if (operateEvent != null) {
-            // 发布文章待审核、上线、下线事件
-            SpringUtil.publishEvent(new ArticleMsgEvent<>(this, operateEvent, article));
-        }
+        ArticleLifecycle.afterCommit(event, article);
     }
 
     @Override
@@ -305,7 +295,7 @@ public class ArticleSettingServiceImpl implements ArticleSettingService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void deleteArticle(Long articleId) {
-        ArticleDO dto = articleDao.getById(articleId);
+        ArticleDO dto = articleDao.getByIdForUpdate(articleId);
         if (dto != null && dto.getDeleted() != YesOrNoEnum.YES.getCode()) {
             List<ColumnArticleDO> relations = columnArticleDao.listByArticleId(articleId);
             if (!relations.isEmpty()) {
@@ -318,15 +308,16 @@ public class ArticleSettingServiceImpl implements ArticleSettingService {
             articleDao.updateById(dto);
 
             // 发布文章删除事件
-            SpringUtil.publishEvent(new ArticleMsgEvent<>(this, ArticleEventEnum.DELETE, dto));
+            ArticleLifecycle.afterCommit(ArticleEventEnum.DELETE, dto);
         } else {
             throw ExceptionUtil.of(StatusEnum.ARTICLE_NOT_EXISTS, articleId);
         }
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public void operateArticle(Long articleId, OperateArticleEnum operate) {
-        ArticleDO articleDO = articleDao.getById(articleId);
+        ArticleDO articleDO = articleDao.getByIdForUpdate(articleId);
         if (articleDO == null) {
             throw ExceptionUtil.of(StatusEnum.ARTICLE_NOT_EXISTS, articleId);
         }

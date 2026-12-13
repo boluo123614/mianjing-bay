@@ -64,7 +64,6 @@ public class SidebarServiceImpl implements SidebarService {
      * @return
      */
     @Override
-    @Cacheable(key = "'homeSidebar'", cacheManager = "caffeineCacheManager", cacheNames = "home")
     public List<SideBarDTO> queryHomeSidebarList() {
         List<SideBarDTO> list = new ArrayList<>();
         list.add(noticeSideBar());
@@ -146,7 +145,6 @@ public class SidebarServiceImpl implements SidebarService {
      * @return
      */
     @Override
-    @Cacheable(key = "'sideBar_' + #articleId", cacheManager = "caffeineCacheManager", cacheNames = "article")
     public List<SideBarDTO> queryArticleDetailSidebarList(Long author, Long articleId) {
         List<SideBarDTO> list = new ArrayList<>(2);
         // 不能直接使用 pdfSideBar()的方式调用，会导致缓存不生效

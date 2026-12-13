@@ -1,5 +1,9 @@
 package mianjingbay.forum.service.article.service.impl;
 
+import mianjingbay.forum.service.article.service.ArticleAccess;
+import mianjingbay.forum.service.article.service.ArticleLifecycle;
+import mianjingbay.forum.api.model.enums.ArticleEventEnum;
+import mianjingbay.forum.api.model.enums.PushStatusEnum;
 import cn.hutool.core.collection.CollUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.CollectionUtils;
@@ -60,6 +64,9 @@ import java.util.stream.Collectors;
 public class ColumnSettingServiceImpl implements ColumnSettingService {
     private static final int COLUMN_INTRODUCTION_MAX_LENGTH = 500;
     private static final int README_INIT_SOURCE_MAX_LENGTH = 5000;
+
+    @Autowired
+    private ArticleAccess articleAccess;
 
     @Autowired
     private UserService userService;
@@ -182,6 +189,10 @@ public class ColumnSettingServiceImpl implements ColumnSettingService {
             throw ExceptionUtil.of(StatusEnum.ARTICLE_NOT_EXISTS, firstArticle.getArticleId());
         }
 
+        ArticleAccess.Decision access = articleAccess.decide(article, true);
+        if (access == null || !access.full()) {
+            return buildReadmeDTO(column, false);
+        }
         String source = readArticleContent(firstArticle.getArticleId());
         String draft = generateReadmeDraft(column, article, source);
         ColumnReadmeDTO dto = buildReadmeDTO(column, false);
@@ -395,22 +406,19 @@ public class ColumnSettingServiceImpl implements ColumnSettingService {
                 .map(ColumnArticleDO::getArticleId)
                 .collect(Collectors.toList());
         
-        // 查询这些文章中状态为未发布(0)的文章
-        List<ArticleDO> offlineArticles = articleDao.lambdaQuery()
-                .in(ArticleDO::getId, articleIds)
-                .eq(ArticleDO::getStatus, 0)
-                .list();
-        
-        if (CollectionUtils.isEmpty(offlineArticles)) {
-            return;
-        }
-        
-        List<Long> offlineArticleIds = offlineArticles.stream()
-                .map(ArticleDO::getId)
-                .collect(Collectors.toList());
-        
-        // 批量更新为已发布状态
-        articleDao.batchUpdateArticleStatus(offlineArticleIds, 1);
+        // 批量发布不能绕过管理下架或来源未知的历史离线稿。按主键顺序锁定并重读。
+        articleIds.stream().distinct().sorted().forEach(id -> {
+            ArticleDO article = articleDao.getByIdForUpdate(id);
+            if (article == null || article.getDeleted() != 0 || ArticleLifecycle.requiresReview(article)
+                    || article.getStatus() != PushStatusEnum.OFFLINE.getCode()) {
+                return;
+            }
+            Integer previous = article.getStatus();
+            article.setStatus(PushStatusEnum.ONLINE.getCode());
+            ArticleEventEnum event = ArticleLifecycle.transition(article, previous);
+            articleDao.updateById(article);
+            ArticleLifecycle.afterCommit(event, article);
+        });
     }
 
     /**
@@ -557,13 +565,22 @@ public class ColumnSettingServiceImpl implements ColumnSettingService {
      */
     @Transactional(rollbackFor = Exception.class)
     public void saveColumnArticle(Long articleId, Long columnId) {
-        // 转换参数
+        if (columnArticleDao.selectColumnArticle(columnId, articleId) != null) {
+            return;
+        }
+        ColumnInfoDO target = columnDao.getById(columnId);
+        if (target == null || (!ArticleAccess.isManager() && !ArticleAccess.owner(target.getUserId()))) {
+            throw ExceptionUtil.of(StatusEnum.FORBID_ERROR_MIXED, "无权向该专栏投稿");
+        }
         // 插入的时候，需要判断是否已经存在
         ColumnArticleDO exist = columnArticleDao.getOne(Wrappers.<ColumnArticleDO>lambdaQuery()
                 .eq(ColumnArticleDO::getArticleId, articleId));
         if (exist != null) {
             if (!Objects.equals(columnId, exist.getColumnId())) {
-                // 更新
+                ColumnInfoDO previous = columnDao.getById(exist.getColumnId());
+                if (!ArticleAccess.isManager() && (previous == null || !ArticleAccess.owner(previous.getUserId()))) {
+                    throw ExceptionUtil.of(StatusEnum.FORBID_ERROR_MIXED, "无权移出原专栏");
+                }
                 exist.setColumnId(columnId);
                 columnArticleDao.updateById(exist);
             }

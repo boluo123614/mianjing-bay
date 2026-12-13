@@ -14,12 +14,8 @@ import mianjingbay.forum.api.model.enums.PushStatusEnum;
 import mianjingbay.forum.api.model.enums.YesOrNoEnum;
 import mianjingbay.forum.api.model.vo.PageParam;
 import mianjingbay.forum.api.model.vo.article.dto.ArticleAdminDTO;
-import mianjingbay.forum.api.model.vo.article.dto.ArticleDTO;
 import mianjingbay.forum.api.model.vo.article.dto.SimpleArticleDTO;
 import mianjingbay.forum.api.model.vo.article.dto.YearArticleDTO;
-import mianjingbay.forum.api.model.vo.user.dto.BaseUserInfoDTO;
-import mianjingbay.forum.core.permission.UserRole;
-import mianjingbay.forum.service.article.conveter.ArticleConverter;
 import mianjingbay.forum.service.article.repository.entity.ArticleDO;
 import mianjingbay.forum.service.article.repository.entity.ArticleDetailDO;
 import mianjingbay.forum.service.article.repository.entity.ArticleSearchDocumentDTO;
@@ -52,6 +48,9 @@ import java.util.stream.Collectors;
  */
 @Repository
 public class ArticleDao extends ServiceImpl<ArticleMapper, ArticleDO> {
+    private static final String HIDDEN_COLUMN = "select 1 from column_article ca left join column_info ci on ci.id = ca.column_id "
+            + "where ca.article_id = article.id and (ci.id is null or ci.state = 0)";
+
     @Resource
     private ArticleDetailMapper articleDetailMapper;
     @Resource
@@ -60,29 +59,16 @@ public class ArticleDao extends ServiceImpl<ArticleMapper, ArticleDO> {
     private ArticleMapper articleMapper;
 
 
-    /**
-     * 查询文章详情
-     *
-     * @param articleId
-     * @return
-     */
-    public ArticleDTO queryArticleDetail(Long articleId) {
-        // 查询文章记录
-        ArticleDO article = baseMapper.selectById(articleId);
-        if (article == null || Objects.equals(article.getDeleted(), YesOrNoEnum.YES.getCode())) {
-            return null;
+    /** 公开结果按当前主库状态复核，过滤失效的历史索引和离线专栏。 */
+    public List<ArticleDO> listPublished(Collection<Long> ids) {
+        if (ids.isEmpty()) {
+            return Collections.emptyList();
         }
-
-        // 查询文章正文
-        ArticleDTO dto = ArticleConverter.toDto(article);
-        if (showReviewContent(article)) {
-            ArticleDetailDO detail = findLatestDetail(articleId);
-            dto.setContent(detail.getContent());
-        } else {
-            // 对于审核中的文章，只有作者本人才能看到原文
-            dto.setContent("### 文章审核中，请稍后再看");
-        }
-        return dto;
+        return lambdaQuery().in(ArticleDO::getId, ids)
+                .eq(ArticleDO::getStatus, PushStatusEnum.ONLINE.getCode())
+                .eq(ArticleDO::getDeleted, YesOrNoEnum.NO.getCode())
+                .notExists(HIDDEN_COLUMN)
+                .list();
     }
 
     public ArticleDO getByIdForUpdate(Long articleId) {
@@ -112,27 +98,6 @@ public class ArticleDao extends ServiceImpl<ArticleMapper, ArticleDO> {
         return baseMapper.selectCount(query) > 0;
     }
 
-    /**
-     * 判断展示审核中的字样，还是展示原文
-     *
-     * @param article 文章实体
-     * @return false 表示需要展示审核中的字样 | true 表示展示原文
-     */
-    private boolean showReviewContent(ArticleDO article) {
-        if (article.getStatus() != PushStatusEnum.REVIEW.getCode()) {
-            return true;
-        }
-
-        BaseUserInfoDTO user = ReqInfoContext.getReqInfo().getUser();
-        if (user == null) {
-            return false;
-        }
-
-        // 作者本人、管理员和运营可以看到审核内容
-        return user.getUserId().equals(article.getUserId()) || UserRole.hasAdminPermission(user.getRole());
-    }
-
-
     // ------------ article content  ----------------
 
     public ArticleDetailDO findLatestDetail(long articleId) {
@@ -140,7 +105,7 @@ public class ArticleDao extends ServiceImpl<ArticleMapper, ArticleDO> {
         LambdaQueryWrapper<ArticleDetailDO> contentQuery = Wrappers.lambdaQuery();
         contentQuery.eq(ArticleDetailDO::getDeleted, YesOrNoEnum.NO.getCode())
                 .eq(ArticleDetailDO::getArticleId, articleId)
-                .orderByDesc(ArticleDetailDO::getVersion);
+                .orderByDesc(ArticleDetailDO::getVersion).last("LIMIT 1");
         return articleDetailMapper.selectList(contentQuery).get(0);
     }
 
@@ -189,7 +154,7 @@ public class ArticleDao extends ServiceImpl<ArticleMapper, ArticleDO> {
                 .orderByDesc(ArticleDO::getId);
         if (!Objects.equals(ReqInfoContext.getReqInfo().getUserId(), userId)) {
             // 作者本人，可以查看草稿、审核、上线文章；其他用户，只能查看上线的文章
-            query.eq(ArticleDO::getStatus, PushStatusEnum.ONLINE.getCode());
+            query.eq(ArticleDO::getStatus, PushStatusEnum.ONLINE.getCode()).notExists(HIDDEN_COLUMN);
         }
         return baseMapper.selectList(query);
     }
@@ -220,7 +185,8 @@ public class ArticleDao extends ServiceImpl<ArticleMapper, ArticleDO> {
         }
         LambdaQueryWrapper<ArticleDO> query = Wrappers.lambdaQuery();
         query.eq(ArticleDO::getDeleted, YesOrNoEnum.NO.getCode())
-                .eq(ArticleDO::getStatus, PushStatusEnum.ONLINE.getCode());
+                .eq(ArticleDO::getStatus, PushStatusEnum.ONLINE.getCode())
+                .notExists(HIDDEN_COLUMN);
         boolean useCursor = cursorToppingStat != null && cursorCreateTime != null && cursorArticleId != null;
 
         // 如果分页中置顶的四条数据，需要加上官方的查询条件
@@ -283,6 +249,7 @@ public class ArticleDao extends ServiceImpl<ArticleMapper, ArticleDO> {
         LambdaQueryWrapper<ArticleDO> query = Wrappers.lambdaQuery();
         query.eq(ArticleDO::getDeleted, YesOrNoEnum.NO.getCode())
                 .eq(ArticleDO::getStatus, PushStatusEnum.ONLINE.getCode())
+                .notExists(HIDDEN_COLUMN)
                 .and(!StringUtils.isEmpty(key),
                         v -> v.like(ArticleDO::getTitle, key)
                                 .or()
@@ -305,6 +272,7 @@ public class ArticleDao extends ServiceImpl<ArticleMapper, ArticleDO> {
         LambdaQueryWrapper<ArticleDO> query = Wrappers.lambdaQuery();
         query.eq(ArticleDO::getDeleted, YesOrNoEnum.NO.getCode())
                 .eq(ArticleDO::getStatus, PushStatusEnum.ONLINE.getCode())
+                .notExists(HIDDEN_COLUMN)
                 .and(!StringUtils.isEmpty(key),
                         v -> v.like(ArticleDO::getTitle, key)
                                 .or()
@@ -388,7 +356,7 @@ public class ArticleDao extends ServiceImpl<ArticleMapper, ArticleDO> {
         }
 
         List<Long> ids = list.stream().map(ReadCountDO::getDocumentId).collect(Collectors.toList());
-        List<ArticleDO> result = baseMapper.selectBatchIds(ids);
+        List<ArticleDO> result = listPublished(ids);
         result.sort((o1, o2) -> {
             int i1 = ids.indexOf(o1.getId());
             int i2 = ids.indexOf(o2.getId());
@@ -473,21 +441,5 @@ public class ArticleDao extends ServiceImpl<ArticleMapper, ArticleDO> {
         List<ArticleDO> articleDOS = baseMapper.selectBatchIds(ids);
         return articleDOS;
 
-    }
-
-    /**
-     * 批量更新专栏内文章的发布状态
-     * 
-     * @param articleIds 文章ID列表
-     * @param status 目标状态
-     */
-    public void batchUpdateArticleStatus(List<Long> articleIds, Integer status) {
-        if (CollectionUtils.isEmpty(articleIds)) {
-            return;
-        }
-        lambdaUpdate()
-                .in(ArticleDO::getId, articleIds)
-                .set(ArticleDO::getStatus, status)
-                .update();
     }
 }

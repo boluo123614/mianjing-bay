@@ -105,6 +105,7 @@ public class ArticleSettingRestController {
     }
 
     @ApiOperation("获取文章列表")
+    @Permission(role = UserRole.ADMIN)
     @PostMapping(path = "list")
     public ResVo<PageVo<ArticleAdminDTO>> list(@RequestBody SearchArticleReq req) {
         PageVo<ArticleAdminDTO> articleDTOPageVo = articleSettingService.getArticleList(req);

@@ -1,11 +1,12 @@
 package mianjingbay.forum.web.front.article.view;
 
+import mianjingbay.forum.api.model.vo.user.dto.UserStatisticInfoDTO;
+import mianjingbay.forum.service.article.conveter.PayConverter;
+import mianjingbay.forum.service.user.service.UserService;
 import mianjingbay.forum.api.model.context.ReqInfoContext;
 import mianjingbay.forum.api.model.enums.ArticleReadTypeEnum;
-import mianjingbay.forum.api.model.enums.column.ColumnArticleReadEnum;
 import mianjingbay.forum.api.model.enums.column.ColumnStatusEnum;
 import mianjingbay.forum.api.model.enums.column.ColumnTypeEnum;
-import mianjingbay.forum.api.model.enums.user.UserAIStatEnum;
 import mianjingbay.forum.api.model.vo.PageListVo;
 import mianjingbay.forum.api.model.vo.PageParam;
 import mianjingbay.forum.api.model.vo.article.dto.ArticleDTO;
@@ -26,7 +27,6 @@ import mianjingbay.forum.service.article.service.ColumnService;
 import mianjingbay.forum.service.comment.service.CommentReadService;
 import mianjingbay.forum.service.sidebar.service.SidebarService;
 import mianjingbay.forum.service.user.service.UserFootService;
-import mianjingbay.forum.web.config.GlobalViewConfig;
 import mianjingbay.forum.web.error.ErrorViewFactory;
 import mianjingbay.forum.web.front.article.vo.ColumnVo;
 import mianjingbay.forum.web.global.GlobalInitService;
@@ -44,7 +44,6 @@ import org.springframework.web.context.request.ServletRequestAttributes;
 import org.springframework.web.servlet.ModelAndView;
 import org.springframework.web.servlet.view.RedirectView;
 
-import javax.annotation.Resource;
 import javax.servlet.http.HttpServletRequest;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -73,10 +72,10 @@ public class ColumnViewController {
     @Autowired
     private SidebarService sidebarService;
 
-    @Resource
-    private GlobalViewConfig globalViewConfig;
     @Autowired
     private ArticlePayService articlePayService;
+    @Autowired
+    private UserService userService;
     @Autowired
     private UserFootService userFootService;
     @Autowired
@@ -163,11 +162,12 @@ public class ColumnViewController {
 
         ColumnArticleDO columnArticle = columnService.queryColumnArticle(column.getColumnId(), section);
         Long articleId = columnArticle.getArticleId();
-        ArticleDTO articleDTO = articleReadService.queryFullArticleInfo(articleId, ReqInfoContext.getReqInfo().getUserId());
+        ArticleDTO articleDTO = articleReadService.queryArticleRoute(articleId);
         if (StringUtils.isNotBlank(articleDTO.getUrlSlug())) {
             return new ModelAndView(permanentRedirect(buildColumnArticleUrl(column, columnArticle, articleDTO)));
         }
-        return buildColumnArticleView(column, columnArticle, articleDTO, model);
+        return buildColumnArticleView(column, columnArticle,
+                articleReadService.queryFullArticleInfo(columnArticle.getArticleId(), ReqInfoContext.getReqInfo().getUserId()), model);
     }
 
     /**
@@ -205,7 +205,7 @@ public class ColumnViewController {
         }
 
         ColumnArticleDO columnArticle = columnService.queryColumnArticle(column.getColumnId(), articleId);
-        ArticleDTO articleDTO = articleReadService.queryFullArticleInfo(articleId, ReqInfoContext.getReqInfo().getUserId());
+        ArticleDTO articleDTO = articleReadService.queryArticleRoute(articleId);
         return new ModelAndView(permanentRedirect(buildColumnArticleUrl(column, columnArticle, articleDTO)));
     }
 
@@ -224,11 +224,12 @@ public class ColumnViewController {
         }
 
         ColumnArticleDO columnArticle = columnService.queryColumnArticle(column.getColumnId(), articleSlug);
-        ArticleDTO articleDTO = articleReadService.queryFullArticleInfo(columnArticle.getArticleId(), ReqInfoContext.getReqInfo().getUserId());
+        ArticleDTO articleDTO = articleReadService.queryArticleRoute(columnArticle.getArticleId());
         if (StringUtils.isNotBlank(articleDTO.getUrlSlug())) {
             return new ModelAndView(permanentRedirect(buildColumnArticleUrl(column, columnArticle, articleDTO)));
         }
-        return buildColumnArticleView(column, columnArticle, articleDTO, model);
+        return buildColumnArticleView(column, columnArticle,
+                articleReadService.queryFullArticleInfo(columnArticle.getArticleId(), ReqInfoContext.getReqInfo().getUserId()), model);
     }
 
     /**
@@ -401,7 +402,8 @@ public class ColumnViewController {
         ArticleOtherDTO other = new ArticleOtherDTO();
 
         // 教程类型
-        updateReadType(other, column, columnArticle, articleDTO, ColumnArticleReadEnum.valueOf(columnArticle.getReadType()));
+        other.setReadType(Boolean.TRUE.equals(articleDTO.getCanRead())
+                ? ColumnTypeEnum.FREE.getType() : articleDTO.getReadType());
 
 
         // 把是文章翻页的参数封装到这里
@@ -425,6 +427,11 @@ public class ColumnViewController {
 
         // 打赏用户列表
         if (Objects.equals(articleDTO.getReadType(), ArticleReadTypeEnum.PAY_READ.getType())) {
+            if (!Boolean.TRUE.equals(articleDTO.getCanRead())) {
+                UserStatisticInfoDTO author = userService.queryUserInfoWithStatistic(articleDTO.getAuthor());
+                author.setPayQrCodes(PayConverter.formatPayCodeInfo(author.getPayCode()));
+                model.addAttribute("chapterAuthor", author);
+            }
             vo.setPayUsers(articlePayService.queryPayUsers(articleId));
         } else {
             vo.setPayUsers(Collections.emptyList());
@@ -514,77 +521,4 @@ public class ColumnViewController {
     private String canonicalColumnSlug(ColumnDTO column) {
         return StringUtils.isNotBlank(column.getUrlSlug()) ? column.getUrlSlug() : null;
     }
-
-    /**
-     * 对于要求登录阅读的文章进行进行处理
-     *
-     * @param vo
-     * @param column
-     * @param articleDTO
-     */
-    private void updateReadType(ArticleOtherDTO vo,
-                                ColumnDTO column,
-                                ColumnArticleDO columnArticle,
-                                ArticleDTO articleDTO,
-                                ColumnArticleReadEnum articleReadEnum) {
-        Long loginUser = ReqInfoContext.getReqInfo().getUserId();
-        if (loginUser != null && loginUser.equals(articleDTO.getAuthor())) {
-            vo.setReadType(ColumnTypeEnum.FREE.getType());
-            return;
-        }
-
-        if (articleReadEnum == ColumnArticleReadEnum.COLUMN_TYPE) {
-            // 专栏中的文章，没有特殊指定时，直接沿用专栏的规则
-            if (column.getType() == ColumnTypeEnum.TIME_FREE.getType()) {
-                long now = System.currentTimeMillis();
-                if (now > column.getFreeEndTime() || now < column.getFreeStartTime()) {
-                    vo.setReadType(ColumnTypeEnum.LOGIN.getType());
-                } else {
-                    vo.setReadType(ColumnTypeEnum.FREE.getType());
-                }
-            } else {
-                vo.setReadType(column.getType());
-            }
-        } else {
-            // 直接使用文章特殊设置的规则
-            vo.setReadType(articleReadEnum.getRead());
-        }
-        // 如果是星球 or 登录阅读时，不返回全量的文章内容
-        articleDTO.setContent(trimContent(vo.getReadType(), articleDTO.getContent(), columnArticle.getPreviewPercent()));
-        // fix 关于 cover 封面，文章详情的前端已经不显示了，这里直接删除
-    }
-
-    /**
-     * 文章内容隐藏
-     *
-     * @param readType
-     * @param content
-     * @return
-     */
-    private String trimContent(int readType, String content, Integer previewPercent) {
-        if (readType == ColumnTypeEnum.STAR_READ.getType()) {
-            // 判断登录用户是否绑定了星球，如果是，则直接阅读完整的专栏内容
-            if (ReqInfoContext.getReqInfo().getUser() != null && ReqInfoContext.getReqInfo().getUser().getStarStatus() == UserAIStatEnum.FORMAL) {
-                return content;
-            }
-
-            // 如果没有绑定星球，则按配置字数返回试看内容
-            return StrUtil.safeSubstringHtml(content, previewLengthConfig(previewPercent, globalViewConfig.getZsxqArticleReadCount()));
-        }
-
-        if ((readType == ColumnTypeEnum.LOGIN.getType() && ReqInfoContext.getReqInfo().getUserId() == null)) {
-            // 如果是登录阅读，但是用户没有登录，则按配置字数返回试看内容
-            return StrUtil.safeSubstringHtml(content, previewLengthConfig(previewPercent, globalViewConfig.getNeedLoginArticleReadCount()));
-        }
-
-        return content;
-    }
-
-    private String previewLengthConfig(Integer previewPercent, String fallbackConfig) {
-        if (previewPercent == null || previewPercent <= 0) {
-            return fallbackConfig;
-        }
-        return Math.min(previewPercent, 100) + "%";
-    }
-
 }

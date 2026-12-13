@@ -211,6 +211,7 @@ public class ColumnSettingRestController {
      *
      * @return
      */
+    @Permission(role = UserRole.ADMIN)
     @PostMapping(path = "listColumnArticle")
     public ResVo<PageVo<ColumnArticleDTO>> listColumnArticle(@RequestBody SearchColumnArticleReq req) {
         PageVo<ColumnArticleDTO> vo = columnSettingService.getColumnArticleList(req);

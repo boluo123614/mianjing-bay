@@ -22,6 +22,15 @@ public interface ArticleReadService {
      */
     ArticleDO queryBasicArticle(Long articleId);
 
+    /** 仅解析访问路径，不加载正文或增加阅读计数。 */
+    ArticleDTO queryArticleRoute(Long articleId);
+
+    void requireInteraction(Long articleId);
+
+    void requirePublicBody(Long articleId);
+
+    boolean hasPublicBody(Long articleId);
+
     /**
      * 提前文章摘要
      *

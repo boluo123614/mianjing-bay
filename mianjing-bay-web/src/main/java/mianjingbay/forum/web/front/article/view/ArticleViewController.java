@@ -28,7 +28,6 @@ import mianjingbay.forum.service.comment.service.CommentReadService;
 import mianjingbay.forum.service.sidebar.service.SidebarService;
 import mianjingbay.forum.service.user.service.UserService;
 import mianjingbay.forum.web.error.ErrorViewFactory;
-import mianjingbay.forum.web.front.article.extra.ArticleReadViewServiceExtend;
 import mianjingbay.forum.web.front.article.vo.ArticleDetailVo;
 import mianjingbay.forum.web.front.article.vo.ArticleEditVo;
 import mianjingbay.forum.web.global.BaseViewController;
@@ -90,9 +89,6 @@ public class ArticleViewController extends BaseViewController {
     private ColumnService columnService;
 
     @Autowired
-    private ArticleReadViewServiceExtend articleReadViewServiceExtend;
-
-    @Autowired
     private ArticlePayService articlePayService;
 
     /**
@@ -146,7 +142,7 @@ public class ArticleViewController extends BaseViewController {
     public ModelAndView detailWithSlug(@PathVariable(name = "articleId") Long articleId,
                                        @PathVariable(name = "urlSlug") String urlSlug,
                                        Model model) throws IOException {
-        ArticleDTO articleDTO = articleService.queryFullArticleInfo(articleId, ReqInfoContext.getReqInfo().getUserId());
+        ArticleDTO articleDTO = articleService.queryArticleRoute(articleId);
 
         // 针对专栏文章，做一个重定向
         ColumnArticleDO columnArticle = columnService.getColumnArticleRelation(articleId);
@@ -188,11 +184,11 @@ public class ArticleViewController extends BaseViewController {
                 // 作者本人可以预览未发布的教程
             }
             
-            ArticleDTO articleDTO = articleService.queryFullArticleInfo(articleId, ReqInfoContext.getReqInfo().getUserId());
+            ArticleDTO articleDTO = articleService.queryArticleRoute(articleId);
             return redirectToArticleSlug(columnArticle, articleDTO, model);
         }
 
-        ArticleDTO articleDTO = articleService.queryFullArticleInfo(articleId, ReqInfoContext.getReqInfo().getUserId());
+        ArticleDTO articleDTO = articleService.queryArticleRoute(articleId);
         if (StringUtils.isNotBlank(articleDTO.getUrlSlug())) {
             return new ModelAndView(permanentRedirect(buildArticleUrl(articleDTO.getUrlSlug())));
         }
@@ -246,7 +242,7 @@ public class ArticleViewController extends BaseViewController {
         // 文章相关信息
         ArticleDTO articleDTO = articleService.queryFullArticleInfo(articleId, ReqInfoContext.getReqInfo().getUserId());
         // 根据文章类型，来自动处理文章内容
-        String content = articleReadViewServiceExtend.formatArticleReadType(articleDTO);
+        String content = articleDTO.getContent();
         // 返回给前端页面时，转换为html格式
         articleDTO.setContent(StrUtil.stabilizeHtmlImages(MarkdownConverter.markdownToHtml(content)));
         vo.setArticle(articleDTO);

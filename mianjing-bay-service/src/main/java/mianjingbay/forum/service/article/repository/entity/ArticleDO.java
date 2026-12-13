@@ -79,6 +79,12 @@ public class ArticleDO extends BaseDO {
      */
     private Integer status;
 
+    /** null 为旧数据，历史离线稿和管理员下架稿必须重新审核。 */
+    private Boolean reviewRequired;
+
+    /** null 表示迁移前的未知历史，不将其视为首次上线。 */
+    private Boolean publishedOnce;
+
     /**
      * 是否官方
      */

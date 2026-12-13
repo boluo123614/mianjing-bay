@@ -210,6 +210,7 @@ public class CommentRestController {
             return emitter;
         }
 
+        articleReadService.requirePublicBody(req.getArticleId());
         ArticleDO article = articleReadService.queryBasicArticle(req.getArticleId());
         if (article == null) {
             sendAiEvent(emitter, HighlightAiStreamEvent.error(requestId, bot.getNickName(), "文章不存在"));
@@ -324,6 +325,7 @@ public class CommentRestController {
             return emitter;
         }
 
+        articleReadService.requirePublicBody(req.getArticleId());
         ArticleDO article = articleReadService.queryBasicArticle(req.getArticleId());
         if (article == null) {
             sendAiEvent(emitter, HighlightAiStreamEvent.error(requestId, bot.getNickName(), "文章不存在"));
@@ -673,6 +675,7 @@ public class CommentRestController {
             return ResVo.fail(StatusEnum.ILLEGAL_ARGUMENTS_MIXED, "评论不存在!");
         }
 
+        articleReadService.requireInteraction(comment.getArticleId());
         userFootService.favorArticleComment(DocumentTypeEnum.COMMENT,
                 commendId,
                 comment.getUserId(),

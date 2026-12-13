@@ -89,7 +89,7 @@ public class SitemapServiceImpl implements SitemapService {
                 .map(Long::valueOf)
                 .collect(Collectors.toList());
 
-        List<ArticleDO> articles = articleDao.listByIds(articleIds);
+        List<ArticleDO> articles = articleDao.listPublished(articleIds);
         Map<Long, ArticleDO> articleMap = articles.stream()
                 .collect(Collectors.toMap(ArticleDO::getId, article -> article, (a, b) -> a));
 
@@ -284,7 +284,7 @@ public class SitemapServiceImpl implements SitemapService {
                 .collect(Collectors.toList());
         List<Long> articleIds = latest.stream().map(e -> Long.valueOf(e.getKey())).collect(Collectors.toList());
         if (!articleIds.isEmpty()) {
-            Map<Long, ArticleDO> articleMap = articleDao.listByIds(articleIds).stream()
+            Map<Long, ArticleDO> articleMap = articleDao.listPublished(articleIds).stream()
                     .collect(Collectors.toMap(ArticleDO::getId, article -> article, (a, b) -> a));
             for (Map.Entry<String, Long> entry : latest) {
                 ArticleDO article = articleMap.get(Long.valueOf(entry.getKey()));
@@ -294,7 +294,7 @@ public class SitemapServiceImpl implements SitemapService {
                 ColumnArticleDO columnArticle = columnArticleDao.selectColumnArticleByArticleId(article.getId());
                 String url = buildArticleUrl(article, article.getId(), columnArticle);
                 sb.append("- [").append(mdText(article.getTitle())).append("](").append(url).append(")");
-                if (StringUtils.isNotBlank(article.getSummary())) {
+                if (columnArticle == null && Integer.valueOf(0).equals(article.getReadType()) && StringUtils.isNotBlank(article.getSummary())) {
                     sb.append(": ").append(mdText(StringUtils.abbreviate(article.getSummary(), 80)));
                 }
                 sb.append('\n');
@@ -325,9 +325,9 @@ public class SitemapServiceImpl implements SitemapService {
     @EventListener(ArticleMsgEvent.class)
     public void autoUpdateSiteMap(ArticleMsgEvent<ArticleDO> event) {
         ArticleEventEnum type = event.getType();
-        if (type == ArticleEventEnum.ONLINE) {
+        if (type == ArticleEventEnum.ONLINE || type == ArticleEventEnum.REPUBLISHED || type == ArticleEventEnum.UPDATED) {
             addArticle(event.getContent().getId());
-        } else if (type == ArticleEventEnum.OFFLINE || type == ArticleEventEnum.DELETE) {
+        } else if (type == ArticleEventEnum.OFFLINE || type == ArticleEventEnum.REVIEW || type == ArticleEventEnum.DELETE) {
             rmArticle(event.getContent().getId());
         }
     }

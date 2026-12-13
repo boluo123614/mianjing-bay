@@ -182,6 +182,7 @@ public class ArticleRestController {
         }
 
         // 要求文章必须存在
+        articleReadService.requireInteraction(articleId);
         ArticleDO article = articleReadService.queryBasicArticle(articleId);
         if (article == null) {
             return ResVo.fail(StatusEnum.ILLEGAL_ARGUMENTS_MIXED, "文章不存在!");

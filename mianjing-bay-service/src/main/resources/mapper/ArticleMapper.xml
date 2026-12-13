@@ -8,6 +8,11 @@
         </if>
     </sql>
 
+    <sql id="visibleColumn">
+        and not exists (select 1 from column_article ca left join column_info ci on ci.id = ca.column_id
+                        where ca.article_id = a.id and (ci.id is null or ci.state = 0))
+    </sql>
+
     <select id="listArticlesOrderById" resultType="mianjingbay.forum.api.model.vo.article.dto.SimpleArticleDTO">
         select id, user_id as authorId, title, update_time as createTime from article
         where id > #{lastId}
@@ -22,6 +27,7 @@
         a.url_slug as urlSlug
         from read_count as rc left join article as a on rc.document_id = a.id
         where rc.document_type = ${@mianjingbay.forum.api.model.enums.DocumentTypeEnum@ARTICLE.code}
+        <include refid="visibleColumn"/>
         and a.status = ${@mianjingbay.forum.api.model.enums.PushStatusEnum@ONLINE.code}
         and a.deleted = ${@mianjingbay.forum.api.model.enums.YesOrNoEnum@NO.code} order by rc.cnt desc
         <include refid="limit"/>
@@ -33,6 +39,7 @@
         left join article_tag as t on a.id = t.article_id
         left join read_count rc on rc.document_id  = a.id
         where rc.document_type = ${@mianjingbay.forum.api.model.enums.DocumentTypeEnum@ARTICLE.code}
+        <include refid="visibleColumn"/>
         and a.status = ${@mianjingbay.forum.api.model.enums.PushStatusEnum@ONLINE.code}
         and a.deleted = ${@mianjingbay.forum.api.model.enums.YesOrNoEnum@NO.code}
         <if test="categoryId != null">
@@ -54,6 +61,7 @@
         a.url_slug as urlSlug
         from read_count as rc left join article as a on rc.document_id = a.id
         where rc.document_type = ${@mianjingbay.forum.api.model.enums.DocumentTypeEnum@ARTICLE.code}
+        <include refid="visibleColumn"/>
         and a.status = ${@mianjingbay.forum.api.model.enums.PushStatusEnum@ONLINE.code}
         and a.deleted = ${@mianjingbay.forum.api.model.enums.YesOrNoEnum@NO.code} and a.user_id = #{userId} order
         by rc.cnt desc
@@ -139,8 +147,8 @@
                a.title,
                a.short_title,
                a.url_slug,
-               a.summary,
-               ad.content,
+               case when a.read_type = 0 and ca.article_id is null then a.summary end as summary,
+               case when a.read_type = 0 and ca.article_id is null then ad.content end as content,
                a.status,
                a.offical_stat,
                a.topping_stat,
@@ -184,8 +192,8 @@
               a.title like concat('%', #{keyword}, '%')
               or a.short_title like concat('%', #{keyword}, '%')
               <if test="includeBody != null and includeBody">
-                  or a.summary like concat('%', #{keyword}, '%')
-                  or ad.content like concat('%', #{keyword}, '%')
+                  or (a.read_type = 0 and ca.article_id is null and
+                      (a.summary like concat('%', #{keyword}, '%') or ad.content like concat('%', #{keyword}, '%')))
               </if>
           )
         order by a.update_time desc, a.id desc
