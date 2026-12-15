@@ -5,6 +5,13 @@ mianjing-bay:
     vod-upload-enabled: ${MIANJING_BAY_VOD_UPLOAD_ENABLED:false}
   invite:
     redemption-enabled: ${MIANJING_BAY_INVITE_REDEMPTION_ENABLED:false}
+  experience-search:
+    enabled: ${MIANJING_BAY_EXPERIENCE_SEARCH_ENABLED:false}
+    poll-ms: ${MIANJING_BAY_EXPERIENCE_SEARCH_POLL_MS:1500}
+    batch-size: ${MIANJING_BAY_EXPERIENCE_SEARCH_BATCH_SIZE:50}
+    max-attempts: ${MIANJING_BAY_EXPERIENCE_SEARCH_MAX_ATTEMPTS:5}
+    index-prefix: ${MIANJING_BAY_EXPERIENCE_SEARCH_INDEX_PREFIX:mianjing_experience}
+    read-alias: ${MIANJING_BAY_EXPERIENCE_SEARCH_READ_ALIAS:mianjing_experience_read}
 
 server:
   port: 8080

@@ -35,6 +35,7 @@ public enum StatusEnum {
     EXPERIENCE_VERSION_CONFLICT(100_409_001, "面经已被其他操作更新，请刷新后重试"),
     EXPERIENCE_NOT_FOUND(200_404_010, "面经不存在:%s"),
     EXPERIENCE_INVALID_STATE(200_409_002, "当前面经状态不允许该操作:%s"),
+    EXPERIENCE_SEARCH_UNAVAILABLE(200_503_001, "面经全文检索暂不可用:%s"),
 
     // 全局权限相关
     FORBID_ERROR(100_403_001, "无权限"),

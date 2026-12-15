@@ -19,6 +19,7 @@ import mianjingbay.forum.service.experience.repository.mapper.ExperienceMetaMapp
 import mianjingbay.forum.service.experience.repository.mapper.ExperienceRoundMapper;
 import mianjingbay.forum.service.experience.repository.mapper.JobPositionMapper;
 import mianjingbay.forum.service.experience.service.ExperienceWriteService;
+import mianjingbay.forum.service.experience.service.ExperienceSearchOutboxService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -50,6 +51,7 @@ class ExperienceWriteServiceTest {
     private CompanyMapper companyMapper;
     private JobPositionMapper jobPositionMapper;
     private ExperienceWriteService service;
+    private ExperienceSearchOutboxService outboxService;
 
     @BeforeEach
     void setUp() {
@@ -60,8 +62,9 @@ class ExperienceWriteServiceTest {
         roundMapper = mock(ExperienceRoundMapper.class);
         companyMapper = mock(CompanyMapper.class);
         jobPositionMapper = mock(JobPositionMapper.class);
+        outboxService = mock(ExperienceSearchOutboxService.class);
         service = new ExperienceWriteService(articleDao, articleTagDao, articleWriteService,
-                metaMapper, roundMapper, companyMapper, jobPositionMapper);
+                metaMapper, roundMapper, companyMapper, jobPositionMapper, outboxService);
         CompanyDO company = new CompanyDO();
         company.setId(11L);
         company.setEnabled(1);
@@ -91,6 +94,7 @@ class ExperienceWriteServiceTest {
         assertEquals(Long.valueOf(1L), meta.getValue().getVersion());
         assertNull(meta.getValue().getFirstPublishedAt());
         verify(metaMapper, never()).markFirstPublished(anyLong());
+        verify(outboxService).enqueue(100L, 1L);
 
         ArgumentCaptor<ExperienceRoundDO> rounds = ArgumentCaptor.forClass(ExperienceRoundDO.class);
         verify(roundMapper, times(3)).insert(rounds.capture());

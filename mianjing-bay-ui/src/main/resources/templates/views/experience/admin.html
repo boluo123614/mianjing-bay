@@ -53,6 +53,18 @@
     <div style="overflow-x:auto"><table class="mj-exp-table"><thead><tr><th>ID</th><th>标题 / 作者</th><th>公司 / 岗位</th><th>状态 / 版本</th><th>操作</th></tr></thead><tbody id="experienceRows"></tbody></table></div>
     <div class="mj-exp-load"><button type="button" id="prevPage" class="mj-exp-btn">上一页</button> <button type="button" id="nextPage" class="mj-exp-btn">下一页</button></div>
   </section>
+
+  <section class="mj-exp-panel">
+    <h2 style="font-size:18px;margin:0 0 12px">面经全文检索索引</h2>
+    <div id="searchStatus" class="mj-exp-summary">正在读取索引状态…</div>
+    <div class="mj-exp-actions" style="margin-top:12px">
+      <button type="button" id="rebuildSearch" class="mj-exp-btn mj-exp-btn-primary">重建新版本索引并切换</button>
+      <select id="rollbackTarget" class="mj-exp-btn" style="width:auto"><option value="">选择保留索引回切</option></select>
+      <button type="button" id="rollbackSearch" class="mj-exp-btn">回切到所选索引</button>
+      <button type="button" id="retrySearch" class="mj-exp-btn">重试失败同步</button>
+    </div>
+    <p class="mj-exp-help">重建和回切只操作面经专用索引；旧索引保留。索引服务关闭时，前台会明确降级为 MySQL 结构化筛选。</p>
+  </section>
   <div th:replace="components/layout/footer :: footer"></div>
 </main>
 <div id="previewMask" style="display:none;position:fixed;inset:0;z-index:2000;background:rgba(15,23,42,.55);padding:30px">
@@ -187,6 +199,24 @@
       });
     }
 
+    function loadSearchStatus() {
+      UI.get("/api/admin/experience/search/status").done(function (status) {
+        var lines = ["启用：" + (status.enabled ? "是" : "否"), "ES 可达：" + (status.esReachable ? "是" : "否"),
+          "读别名：" + (status.readAlias || "—"), "当前索引：" + (status.activeIndex || "尚未创建"),
+          "Outbox 待处理：" + status.pending + "，失败：" + status.failed + "，累计：" + status.outboxTotal];
+        if (status.esError) lines.push("ES 错误：" + status.esError);
+        $("#searchStatus").text(lines.join(" ｜ "));
+        var choices = $("#rollbackTarget").empty();
+        UI.appendText(choices[0], "option", "", "选择保留索引回切").value = "";
+        (status.indices || []).forEach(function (index) {
+          var name = index.index || index.indexName;
+          if (!name || name === status.activeIndex) return;
+          var option = UI.appendText(choices[0], "option", "", name + "（docs=" + (index["docs.count"] || "0") + "）");
+          option.value = name;
+        });
+      });
+    }
+
     $(function () {
       UI.get("/article/experience/api/options").done(function (options) {
         UI.fillSelect("jobCategory", options.jobCategories || [], null);
@@ -212,7 +242,30 @@
       $("#closePreview, #previewMask").on("click", function (event) {
         if (event.target === this) $("#previewMask").hide();
       });
+      $("#rebuildSearch").on("click", function () {
+        if (!window.confirm("将为当前所有面经重建独立新索引并切换读别名，旧索引保留用于回切。继续吗？")) return;
+        $(this).prop("disabled", true).text("正在重建…");
+        UI.post("/api/admin/experience/search/rebuild", {}).done(function (result) {
+          toastr.success("索引已切换到 " + result.index + "，归档 " + result.docCount + " 条");
+          loadSearchStatus();
+        }).always(function () { $("#rebuildSearch").prop("disabled", false).text("重建新版本索引并切换"); });
+      });
+      $("#rollbackSearch").on("click", function () {
+        var target = $("#rollbackTarget").val();
+        if (!target || !window.confirm("确认把读别名回切到 " + target + " 吗？")) return;
+        UI.post("/api/admin/experience/search/rollback", { targetIndex: target }).done(function () {
+          toastr.success("已回切到 " + target);
+          loadSearchStatus();
+        });
+      });
+      $("#retrySearch").on("click", function () {
+        UI.post("/api/admin/experience/search/retry", {}).done(function (result) {
+          toastr.success("已重置 " + result.retried + " 条失败事件");
+          loadSearchStatus();
+        });
+      });
       loadCompanies(); loadJobs(); loadExperiences();
+      loadSearchStatus();
     });
   })(jQuery, window.ExperienceUI);
 </script>

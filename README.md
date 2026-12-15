@@ -1,6 +1,6 @@
 # 面经湾（Mianjing Bay）
 
-面经湾以开源社区项目技术派（PaiCoding）为基础，逐步改造为校招与实习面经社区。当前在保留上游文章、用户、评论、搜索和通知能力的基础上，已交付阶段 3：结构化面经发布、多轮面试记录、公司岗位维护和 MySQL 多维筛选。全文检索、订阅通知和缓存优化仍属于后续阶段。
+面经湾以开源社区项目技术派（PaiCoding）为基础，逐步改造为校招与实习面经社区。当前在保留上游文章、用户、评论、搜索和通知能力的基础上，已交付阶段 3 的结构化面经发布、多轮面试记录、公司岗位维护和 MySQL 多维筛选，以及阶段 4.1 的面经专用 Elasticsearch 全文检索与同步。订阅通知和缓存优化仍属于后续阶段。
 
 ## 来源与二次开发
 
@@ -43,6 +43,14 @@
 - 所有面经修改、审核与删除都携带期望版本，过期请求返回业务冲突，不静默覆盖。公司或岗位停用后不能新选择，既有面经仍可阅读追溯。
 - 公开筛选在 MySQL 中完成，按首次上线时间和文章 ID 游标翻页；不依赖 Elasticsearch、RabbitMQ 或两级缓存。详细规则、接口和边界见 [结构化面经](docs/experience.md)，实际查询对照见 [阶段 3 查询优化记录](docs/stage3-performance.md)。
 
+## 面经全文检索（阶段 4.1）
+
+- 默认关闭。设置 `PAICODING_ES_OPEN=true` 且 `MIANJING_BAY_EXPERIENCE_SEARCH_ENABLED=true` 后启动独立客户端。不设置时阶段 3 的 MySQL 筛选完全可用。
+- `/article/experience/search` 提供关键词与结构化条件组合搜索、高亮和聚合。ES 只负责召回与排序；结果返回前按当前公开状态和业务版本重新查 MySQL，过期高亮直接剔除。
+- 新索引默认前缀 `mianjing_experience`、读别名 `mianjing_experience_read`，不修改原 `paicoding_article_v1`。版本化写入使用 ES `external_gte`；草稿、下架和删除只写不带正文的隐藏墓碑。
+- 面经写入事务同时写 `experience_search_outbox`；应用定时消费，有限重试并保留失败。`/admin-view/experience` 可查看状态、手工重试、全量重建并切换读别名，以及回切到保留版本。
+- 实现和真实故障验收见 [面经全文检索与同步](docs/experience-search.md)。真实 ES 验收脚本会使用本机已有 7.17.29 的 `.runtime` 独立副本，不读取 `canal-es-lab` 数据。
+
 ## 核心回归
 
 本地与 GitHub Actions 使用同一份 [核心测试清单](scripts/core-tests.txt)。在已选择 Java 8 的 PowerShell 中执行以下命令。Maven 的 test 阶段包含全模块编译。脚本检查选定测试类的 Surefire 报告，不接受缺失或跳过的测试。阶段 3 新增面经规则、游标、写入版本与读取分页单元测试，已加入同一清单。
@@ -64,6 +72,7 @@ python -X utf8 scripts/verify-content.py
 python -X utf8 scripts/verify-content.py --upgrade
 python -X utf8 scripts/verify-experience.py
 python -X utf8 scripts/verify-experience.py --benchmark
+python -X utf8 scripts/verify-experience-search.py
 ```
 
 这些脚本只创建临时空库和回环端口，不读取现有数据库地址或生产凭据。CI 仅运行不需要外部服务的核心测试；真实数据库集成与索引对照需在隔离环境另行执行。

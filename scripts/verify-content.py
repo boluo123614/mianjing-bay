@@ -158,10 +158,10 @@ try:
     if upgrade:
         old_master = temp / "article-legacy-master.xml"
         master = classes[0] / "liquibase/master.xml"
-        old_master.write_text(re.sub(r'    <include file="liquibase/changelog/006_experience_domain.xml"[^\n]*\n', '',
+        old_master.write_text(re.sub(r'    <include file="liquibase/changelog/007_experience_search.xml"[^\n]*\n', '',
                                      master.read_text(encoding="utf-8")), encoding="utf-8")
-        old_app = launch("baseline-53", ("--spring.liquibase.change-log=classpath:article-legacy-master.xml",))
-        record("baseline_migrations_53", sql("SELECT COUNT(*) FROM DATABASECHANGELOG;") == "53")
+        old_app = launch("baseline-54", ("--spring.liquibase.change-log=classpath:article-legacy-master.xml",))
+        record("baseline_migrations_54", sql("SELECT COUNT(*) FROM DATABASECHANGELOG;") == "54")
         record("baseline_article_slug_duplicate_groups", sql(
             "SELECT COUNT(*) FROM (SELECT url_slug FROM article WHERE url_slug<>'' GROUP BY url_slug HAVING COUNT(*)>1) d;") == "0")
         old_app.terminate()
@@ -172,7 +172,7 @@ try:
         fixture(504, "qa-paid-reader")
         sql("INSERT INTO user_ai (user_id,star_number,star_type,invite_code,state,strategy,star_expire_time) "
             "VALUES (503,'00042',1,'12ABCD',2,4,DATE_ADD(NOW(), INTERVAL 1 DAY));")
-        # Historical rows are created only in this isolated 53-changeset fixture.
+        # Historical rows are created only in this isolated 54-changeset fixture.
         sql("INSERT INTO article (id,user_id,title,short_title,url_slug,summary,category_id,source,status,read_type,pay_way,pay_amount) VALUES "
             "(401,501,'Legacy normal article','Legacy','legacy-normal-qa','isolated QA',1,2,1,0,'email',0),"
             "(402,501,'Legacy numeric article','Legacy number','','isolated QA',1,2,1,0,'email',0),"
@@ -193,7 +193,7 @@ try:
         assert "PAICODING_DEEPSEEK_API_KEY" not in env
         extra = ()
     primary = launch("application", extra)
-    record("all_54_changesets_executed", sql("SELECT COUNT(*) FROM DATABASECHANGELOG WHERE EXECTYPE='EXECUTED';") == "54")
+    record("all_55_changesets_executed", sql("SELECT COUNT(*) FROM DATABASECHANGELOG WHERE EXECTYPE='EXECUTED';") == "55")
     record("claim_table_primary_key", sql("SELECT COUNT(*) FROM information_schema.STATISTICS WHERE TABLE_SCHEMA=DATABASE() "
                                          "AND TABLE_NAME='content_slug_claim' AND INDEX_NAME='PRIMARY' AND COLUMN_NAME='slug';") == "1")
     record("claims_start_empty", sql("SELECT COUNT(*) FROM content_slug_claim;") == "0")

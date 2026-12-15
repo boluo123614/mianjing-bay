@@ -103,6 +103,22 @@
 .mj-exp-round-index { width: 58px; color: #71809a; font-size: 13px; }
 .mj-exp-help { color: #738198; font-size: 13px; line-height: 1.6; margin: 6px 0 0; }
 .mj-exp-error { color: #b42318; }
+.mj-exp-warning {
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: #fff5dd;
+  color: #87550a;
+  border: 1px solid #f1dca9;
+  margin: 9px 0;
+  line-height: 1.6;
+}
+.mj-exp-search-box { display: flex; gap: 10px; align-items: center; margin-bottom: 15px; }
+.mj-exp-search-box input { flex: 1; min-width: 0; padding: 11px 14px; border: 1px solid #b9c7da; border-radius: 8px; font-size: 16px; }
+.mj-exp-highlights { margin: 9px 0 0; padding: 9px 12px; border-left: 3px solid #7ea6e8; background: #f7faff; border-radius: 5px; color: #405575; line-height: 1.7; font-size: 14px; }
+.mj-exp-highlights em { font-style: normal; font-weight: 700; color: #a1340f; background: #ffecb8; padding: 0 2px; }
+.mj-exp-highlights span.label { display: inline-block; margin-right: 6px; color: #6a7c95; font-size: 12px; }
+.mj-exp-agg { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 10px 0; }
+.mj-exp-agg button { cursor: pointer; }
 .mj-exp-detail-box {
   background: #f7faff;
   border: 1px solid #d8e3f4;

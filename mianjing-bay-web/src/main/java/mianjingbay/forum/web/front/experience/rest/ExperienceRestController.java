@@ -7,6 +7,8 @@ import mianjingbay.forum.api.model.vo.constants.StatusEnum;
 import mianjingbay.forum.api.model.vo.ResVo;
 import mianjingbay.forum.api.model.vo.experience.ExperienceCursorPageVO;
 import mianjingbay.forum.api.model.vo.experience.ExperienceDetailDTO;
+import mianjingbay.forum.api.model.vo.experience.ExperienceFullTextReq;
+import mianjingbay.forum.api.model.vo.experience.ExperienceFullTextResultVO;
 import mianjingbay.forum.api.model.vo.experience.ExperienceMineReq;
 import mianjingbay.forum.api.model.vo.experience.ExperienceOptionsDTO;
 import mianjingbay.forum.api.model.vo.experience.ExperiencePostReq;
@@ -18,6 +20,7 @@ import mianjingbay.forum.service.article.repository.entity.ArticleDO;
 import mianjingbay.forum.service.article.service.ArticleReadService;
 import mianjingbay.forum.service.experience.service.ExperienceReadService;
 import mianjingbay.forum.service.experience.service.ExperienceWriteService;
+import mianjingbay.forum.service.experience.search.ExperienceFullTextSearchService;
 import io.swagger.annotations.Api;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
@@ -38,12 +41,15 @@ public class ExperienceRestController {
     private final ExperienceReadService readService;
     private final ExperienceWriteService writeService;
     private final ArticleReadService articleReadService;
+    private final ExperienceFullTextSearchService fullTextSearchService;
 
     public ExperienceRestController(ExperienceReadService readService, ExperienceWriteService writeService,
-                                    ArticleReadService articleReadService) {
+                                    ArticleReadService articleReadService,
+                                    ExperienceFullTextSearchService fullTextSearchService) {
         this.readService = readService;
         this.writeService = writeService;
         this.articleReadService = articleReadService;
+        this.fullTextSearchService = fullTextSearchService;
     }
 
     @GetMapping(path = "list")
@@ -54,6 +60,11 @@ public class ExperienceRestController {
     @GetMapping(path = "options")
     public ResVo<ExperienceOptionsDTO> options() {
         return ResVo.ok(readService.options());
+    }
+
+    @GetMapping(path = "search")
+    public ResVo<ExperienceFullTextResultVO> search(@ModelAttribute ExperienceFullTextReq req) {
+        return ResVo.ok(fullTextSearchService.search(req));
     }
 
     @Permission(role = UserRole.LOGIN)

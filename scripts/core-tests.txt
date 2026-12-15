@@ -32,3 +32,4 @@ ExperienceCursorCodecTest
 ExperienceNameNormalizerTest
 ExperienceReadServiceTest
 ExperienceWriteServiceTest
+ExperienceFullTextSearchServiceTest

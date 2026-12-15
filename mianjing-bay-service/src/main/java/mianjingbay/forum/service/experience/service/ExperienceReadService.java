@@ -209,6 +209,22 @@ public class ExperienceReadService {
         return detail;
     }
 
+    /** Rechecks the current public rows for an ES candidate list in bounded chunks. */
+    @Transactional(readOnly = true)
+    public List<ExperienceListItemDTO> listPublicByIds(java.util.Collection<Long> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return new ArrayList<>();
+        }
+        List<ExperienceListItemDTO> rows = new ArrayList<>();
+        List<Long> all = new ArrayList<>(new LinkedHashSet<>(ids));
+        for (int from = 0; from < all.size(); from += 500) {
+            List<ExperienceListItemDTO> chunk = metaMapper.listPublicByIds(all.subList(from, Math.min(all.size(), from + 500)));
+            fillCards(chunk);
+            rows.addAll(chunk);
+        }
+        return rows;
+    }
+
     private ExperienceSearchReq normalizeSearch(ExperienceSearchReq req) {
         ExperienceSearchReq query = req == null ? new ExperienceSearchReq() : req;
         query.setRecruitType(EnumChecks.recruitType(query.getRecruitType()));

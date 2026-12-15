@@ -57,11 +57,13 @@ public class ExperienceWriteService {
     private final ExperienceRoundMapper roundMapper;
     private final CompanyMapper companyMapper;
     private final JobPositionMapper jobPositionMapper;
+    private final ExperienceSearchOutboxService searchOutbox;
 
     public ExperienceWriteService(ArticleDao articleDao, ArticleTagDao articleTagDao,
                                   ArticleWriteService articleWriteService,
                                   ExperienceMetaMapper metaMapper, ExperienceRoundMapper roundMapper,
-                                  CompanyMapper companyMapper, JobPositionMapper jobPositionMapper) {
+                                  CompanyMapper companyMapper, JobPositionMapper jobPositionMapper,
+                                  ExperienceSearchOutboxService searchOutbox) {
         this.articleDao = articleDao;
         this.articleTagDao = articleTagDao;
         this.articleWriteService = articleWriteService;
@@ -69,6 +71,7 @@ public class ExperienceWriteService {
         this.roundMapper = roundMapper;
         this.companyMapper = companyMapper;
         this.jobPositionMapper = jobPositionMapper;
+        this.searchOutbox = searchOutbox;
     }
 
     public boolean isExperience(Long articleId) {
@@ -111,6 +114,7 @@ public class ExperienceWriteService {
         meta.setVersion(1L);
         metaMapper.insert(meta);
         insertRounds(articleId, rounds);
+        searchOutbox.enqueue(articleId, 1L);
         if (isOnline(articleId)) {
             metaMapper.markFirstPublished(articleId);
         }
@@ -144,6 +148,7 @@ public class ExperienceWriteService {
         roundMapper.delete(Wrappers.<ExperienceRoundDO>lambdaQuery()
                 .eq(ExperienceRoundDO::getArticleId, articleId));
         insertRounds(articleId, rounds);
+        searchOutbox.enqueue(articleId, existing.getVersion() + 1);
         if (isOnline(articleId)) {
             metaMapper.markFirstPublished(articleId);
         }
@@ -193,6 +198,7 @@ public class ExperienceWriteService {
             metaMapper.markFirstPublished(article.getId());
         }
         metaMapper.incrementVersion(article.getId());
+        searchOutbox.enqueue(article.getId(), meta.getVersion() + 1);
         ArticleLifecycle.afterCommit(event, article);
     }
 
@@ -222,6 +228,7 @@ public class ExperienceWriteService {
         article.setDeleted(YesOrNoEnum.YES.getCode());
         articleDao.updateById(article);
         metaMapper.incrementVersion(articleId);
+        searchOutbox.enqueue(articleId, meta.getVersion() + 1);
         ArticleLifecycle.afterCommit(ArticleEventEnum.DELETE, article);
     }
 

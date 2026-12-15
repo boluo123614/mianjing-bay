@@ -7,6 +7,7 @@ import mianjingbay.forum.api.model.vo.experience.CompanySaveReq;
 import mianjingbay.forum.api.model.vo.experience.ExperienceAdminSearchReq;
 import mianjingbay.forum.api.model.vo.experience.ExperienceListItemDTO;
 import mianjingbay.forum.api.model.vo.experience.ExperienceReviewReq;
+import mianjingbay.forum.api.model.vo.experience.ExperienceSearchRollbackReq;
 import mianjingbay.forum.api.model.vo.experience.ExperienceVersionReq;
 import mianjingbay.forum.api.model.vo.experience.JobPositionDTO;
 import mianjingbay.forum.api.model.vo.experience.JobPositionSaveReq;
@@ -16,6 +17,7 @@ import mianjingbay.forum.service.experience.service.CompanyService;
 import mianjingbay.forum.service.experience.service.ExperienceReadService;
 import mianjingbay.forum.service.experience.service.ExperienceWriteService;
 import mianjingbay.forum.service.experience.service.JobPositionService;
+import mianjingbay.forum.service.experience.search.ExperienceSearchIndexService;
 import io.swagger.annotations.Api;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -25,6 +27,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @Permission(role = UserRole.ADMIN)
@@ -35,14 +38,17 @@ public class ExperienceAdminRestController {
     private final JobPositionService jobPositionService;
     private final ExperienceReadService experienceReadService;
     private final ExperienceWriteService experienceWriteService;
+    private final ExperienceSearchIndexService searchIndexService;
 
     public ExperienceAdminRestController(CompanyService companyService, JobPositionService jobPositionService,
                                          ExperienceReadService experienceReadService,
-                                         ExperienceWriteService experienceWriteService) {
+                                         ExperienceWriteService experienceWriteService,
+                                         ExperienceSearchIndexService searchIndexService) {
         this.companyService = companyService;
         this.jobPositionService = jobPositionService;
         this.experienceReadService = experienceReadService;
         this.experienceWriteService = experienceWriteService;
+        this.searchIndexService = searchIndexService;
     }
 
     @GetMapping(path = "company/list")
@@ -87,5 +93,25 @@ public class ExperienceAdminRestController {
         experienceWriteService.deleteByAdmin(req == null ? null : req.getArticleId(),
                 req == null ? null : req.getExpectedVersion());
         return ResVo.ok();
+    }
+
+    @GetMapping(path = "search/status")
+    public ResVo<Map<String, Object>> searchStatus() {
+        return ResVo.ok(searchIndexService.status());
+    }
+
+    @PostMapping(path = "search/rebuild")
+    public ResVo<Map<String, Object>> rebuildSearch() throws Exception {
+        return ResVo.ok(searchIndexService.rebuild());
+    }
+
+    @PostMapping(path = "search/rollback")
+    public ResVo<Map<String, Object>> rollbackSearch(@RequestBody ExperienceSearchRollbackReq req) throws Exception {
+        return ResVo.ok(searchIndexService.rollback(req == null ? null : req.getTargetIndex()));
+    }
+
+    @PostMapping(path = "search/retry")
+    public ResVo<Map<String, Object>> retrySearch(@RequestParam(required = false) Long id) throws Exception {
+        return ResVo.ok(searchIndexService.retryFailed(id));
     }
 }

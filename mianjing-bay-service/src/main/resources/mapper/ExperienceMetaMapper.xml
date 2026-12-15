@@ -83,6 +83,23 @@
         <include refid="publicWhere"/>
     </select>
 
+    <select id="listPublicByIds" resultType="mianjingbay.forum.api.model.vo.experience.ExperienceListItemDTO">
+        <include refid="publicColumns"/>
+        WHERE a.deleted = 0
+          AND a.status = 1
+          AND em.first_published_at IS NOT NULL
+          AND NOT EXISTS (
+              SELECT 1
+              FROM column_article ca
+              LEFT JOIN column_info ci ON ci.id = ca.column_id
+              WHERE ca.article_id = a.id AND (ci.id IS NULL OR ci.state = 0)
+          )
+        AND em.article_id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </select>
+
     <sql id="ownerColumns">
         SELECT a.id AS articleId, a.title AS title, a.short_title AS shortTitle,
                a.url_slug AS urlSlug, a.summary AS summary, a.picture AS cover,

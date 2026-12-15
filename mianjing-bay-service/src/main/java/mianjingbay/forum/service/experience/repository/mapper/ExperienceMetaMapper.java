@@ -9,6 +9,7 @@ import org.apache.ibatis.annotations.Update;
 
 import java.util.Date;
 import java.util.List;
+import java.util.Collection;
 
 public interface ExperienceMetaMapper extends BaseMapper<ExperienceMetaDO> {
 
@@ -34,6 +35,8 @@ public interface ExperienceMetaMapper extends BaseMapper<ExperienceMetaDO> {
                                            @Param("limit") int limit);
 
     long countPublic(@Param("req") mianjingbay.forum.api.model.vo.experience.ExperienceSearchReq req);
+
+    List<ExperienceListItemDTO> listPublicByIds(@Param("ids") Collection<Long> ids);
 
     List<ExperienceListItemDTO> listMine(@Param("userId") Long userId,
                                          @Param("bucket") String bucket,

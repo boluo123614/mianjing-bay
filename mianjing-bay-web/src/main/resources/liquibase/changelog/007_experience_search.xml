@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+    http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-3.5.xsd">
+
+    <changeSet id="20261215_experience_search" author="DeepSeek">
+        <sql dbms="mysql">
+            CREATE TABLE `experience_search_outbox` (
+                `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+                `article_id` BIGINT UNSIGNED NOT NULL,
+                `business_version` BIGINT UNSIGNED NOT NULL,
+                `processed_at` DATETIME(3) NULL,
+                `attempt_count` INT UNSIGNED NOT NULL DEFAULT 0,
+                `next_attempt_at` DATETIME(3) NULL DEFAULT CURRENT_TIMESTAMP(3),
+                `locked_until` DATETIME(3) NULL,
+                `last_error` VARCHAR(500) NULL,
+                `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+                PRIMARY KEY (`id`),
+                UNIQUE KEY `uk_search_outbox_article_version` (`article_id`, `business_version`),
+                KEY `idx_search_outbox_pending` (`processed_at`, `next_attempt_at`, `id`),
+                KEY `idx_search_outbox_article` (`article_id`, `id`),
+                CONSTRAINT `fk_search_outbox_article` FOREIGN KEY (`article_id`) REFERENCES `article` (`id`) ON DELETE RESTRICT,
+                CONSTRAINT `chk_search_outbox_attempts` CHECK (`attempt_count` &lt;= 1000)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='面经检索事务 Outbox，保留历史供重建与回切追平';
+
+            CREATE TABLE `experience_search_index_history` (
+                `index_name` VARCHAR(128) CHARACTER SET ascii NOT NULL,
+                `state` VARCHAR(16) CHARACTER SET ascii NOT NULL,
+                `doc_count` INT UNSIGNED NOT NULL DEFAULT 0,
+                `built_through_outbox_id` BIGINT UNSIGNED NOT NULL DEFAULT 0,
+                `last_error` VARCHAR(500) NULL,
+                `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+                `activated_at` DATETIME(3) NULL,
+                PRIMARY KEY (`index_name`)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='面经 ES 索引构建代次、追平水位与回切记录';
+        </sql>
+        <rollback>
+            <dropTable tableName="experience_search_index_history"/>
+            <dropTable tableName="experience_search_outbox"/>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>
