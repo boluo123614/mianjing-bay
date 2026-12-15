@@ -59,6 +59,7 @@
 - 通知只发给首次上线时已订阅且消费时仍启用、不是作者的用户；同一用户同时订阅公司和岗位也只收到一条。通知复用现有 `notify_msg` 和 WebSocket，离线在站内通知查询。
 - RabbitMQ 使用独立交换机/队列、发布确认与 mandatory 退回、TTL 重试队列和死信队列。同一文章与接收人由 `experience_notify_delivery` 唯一约束幂等；单个接收人失败只回滚该接收人的通知，重放补齐缺失项。
 - 实现和真实 RabbitMQ 验收见 [公司与岗位订阅通知](docs/experience-subscriptions.md)。
+- 阶段 4.3 按需优化的复测结果与“不引入缓存”的决定见 [阶段 4.3 基线与缓存决策](docs/stage43-hotspot-review.md)。
 
 ## 核心回归
 
