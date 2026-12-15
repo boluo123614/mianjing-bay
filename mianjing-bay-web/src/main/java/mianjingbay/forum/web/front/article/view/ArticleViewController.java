@@ -31,6 +31,7 @@ import mianjingbay.forum.web.error.ErrorViewFactory;
 import mianjingbay.forum.web.front.article.vo.ArticleDetailVo;
 import mianjingbay.forum.web.front.article.vo.ArticleEditVo;
 import mianjingbay.forum.web.global.BaseViewController;
+import mianjingbay.forum.web.global.GlobalInitService;
 import mianjingbay.forum.web.global.SeoInjectService;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -43,6 +44,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.ModelAndView;
 import org.springframework.web.servlet.view.RedirectView;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
 
 import java.io.IOException;
 import java.util.Collections;
@@ -246,6 +249,11 @@ public class ArticleViewController extends BaseViewController {
         // 返回给前端页面时，转换为html格式
         articleDTO.setContent(StrUtil.stabilizeHtmlImages(MarkdownConverter.markdownToHtml(content)));
         vo.setArticle(articleDTO);
+        // 面经详情沿用文章 URL/正文，但导航应归属“面经库”，而不是让首页错误高亮。
+        if (articleDTO.getExperience() != null) {
+            ((ServletRequestAttributes) RequestContextHolder.currentRequestAttributes()).getRequest()
+                    .setAttribute(GlobalInitService.CURRENT_DOMAIN_ATTRIBUTE, "experience");
+        }
 
         // 评论信息
         List<TopCommentDTO> comments = commentService.getArticleComments(articleId, PageParam.newPageInstance(1L, 10L));

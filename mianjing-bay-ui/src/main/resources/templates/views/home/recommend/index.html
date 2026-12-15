@@ -42,8 +42,10 @@
 
 <script>
   const img = document.getElementById("cover0")
-  // 服务器 cdn 开启跨域消息头
-  img.setAttribute('crossOrigin', '')
+  // 空站或纯文字内容可能没有封面图，此时不需要初始化封面取色。
+  if (img) {
+    // 服务器 cdn 开启跨域消息头
+    img.setAttribute('crossOrigin', '')
 
   // https://lokeshdhakar.com/projects/color-thief/#getting-started
   const colorThief = new ColorThief()
@@ -59,11 +61,12 @@
     $(".home-carouse-item-dot.tag").css("background", rgb)
   }
 
-  if (img.complete) {
-    setColor()
-  } else {
-    img.addEventListener("load", function () {
+    if (img.complete) {
       setColor()
-    })
+    } else {
+      img.addEventListener("load", function () {
+        setColor()
+      })
+    }
   }
 </script>

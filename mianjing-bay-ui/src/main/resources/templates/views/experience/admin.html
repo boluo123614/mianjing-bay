@@ -151,7 +151,7 @@
         var lines = ["作者：" + (item.authorName || article.author), "公司 / 岗位：" + (exp.companyName || "未填写") + " / " + (exp.jobPositionName || "未填写"),
           "招聘类型 / 批次：" + (exp.recruitTypeLabel || "未填写") + " / " + (exp.batchYear || "未填写") + " " + (exp.seasonLabel || ""),
           "结果 / 难度：" + (exp.overallResultLabel || "未填写") + " / " + (exp.difficulty || "未填写"), "状态：" + stateLabel(item) + "，版本 v" + item.version];
-        lines.forEach(function (line) { UI.appendText(meta, "div", "", line); });
+      lines.forEach(function (line) { UI.appendText(meta[0], "div", "", line); });
         var rounds = article.experience && article.experience.rounds || [];
         $("#previewContent").text((article.content || "") + (rounds.length ? "\n\n—— 轮次 ——\n" + rounds.map(function (r) { return r.roundLabel + (r.roundResultLabel ? "：" + r.roundResultLabel : ""); }).join("\n") : ""));
         $("#previewMask").show();

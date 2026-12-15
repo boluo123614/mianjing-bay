@@ -43,12 +43,16 @@
           <li
                   th:class="${'nav-item' + (!#strings.equals(global.currentDomain, 'column')
                     && !#strings.equals(global.currentDomain, 'follow')
-                    && !#strings.equals(global.currentDomain, 'chat')? ' selected-domain' : '')}"
+                    && !#strings.equals(global.currentDomain, 'chat')
+                    && !#strings.equals(global.currentDomain, 'experience')? ' selected-domain' : '')}"
                   class="nav-item"
           >
             <a class="nav-link" href="/">首页</a>
           </li>
-          <li class="nav-item">
+          <li
+                  th:class="${'nav-item' + (#strings.equals(global.currentDomain, 'experience') ? ' selected-domain' : '')}"
+                  class="nav-item"
+          >
             <a class="nav-link" href="/article/experience">面经库</a>
           </li>
           <li

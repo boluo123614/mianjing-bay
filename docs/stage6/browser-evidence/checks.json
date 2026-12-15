@@ -1,0 +1,20 @@
+{
+  "checks": {
+    "admin_ui_creates_company_and_position": true,
+    "author_ui_saves_real_markdown_and_rounds_as_draft": true,
+    "draft_not_visible_in_public_library": true,
+    "author_submit_enters_review_and_admin_sees_it": true,
+    "admin_preview_renders_real_author_content": true,
+    "admin_ui_approve_publishes_author_experience": true,
+    "experience_detail_marks_experience_library_as_active_navigation_item": true,
+    "reader_detail_subscribes_company_and_position_through_ui": true,
+    "reader_browser_opens_real_stomp_websocket_and_subscribes_private_channel": true,
+    "reader_receives_one_real_websocket_subscription_notification": true,
+    "browser_company_job_batch_difficulty_round_filter_returns_matching_experiences": true,
+    "real_es_search_ui_renders_company_technical_second_round_result": true,
+    "subscription_notification_is_persisted_and_visible_on_notice_page": true,
+    "browser_pages_have_no_uncaught_javascript_errors": true,
+    "mobile_width_390_library_and_search_have_no_horizontal_overflow": true
+  },
+  "failure": null
+}

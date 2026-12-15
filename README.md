@@ -29,6 +29,7 @@
 ## 成果与面试材料
 
 阶段 6 将已实现内容和真实验证整理为 [成果与面试材料索引](docs/stage6/README.md)：包含[架构与流程](docs/stage6/architecture.md)、[业务演示脚本](docs/stage6/demo-script.md)、[完成清单与测试证据](docs/stage6/evidence.md)、[个人贡献与简历表述](docs/stage6/resume-and-contribution.md) 和 [面试追问指南](docs/stage6/interview-guide.md)。只陈述实际验证过的能力与数据，明确 AI 协作、上游来源和生产未验证项。
+后续用真实 Chrome 完成 [浏览器验收与界面收尾](docs/stage6/browser-acceptance.md)，验证了实际 STOMP 在线通知帧并修复预览、导航、空首页脚本和品牌对比度问题。
 
 ## 内容访问与可选入口
 

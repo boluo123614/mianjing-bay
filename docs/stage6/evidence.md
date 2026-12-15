@@ -33,6 +33,7 @@
 | `verify-experience-subscriptions.py` | **12/12** | 真实 RabbitMQ 4：首次上线/重审边界、离线通知、重复幂等、部分失败死信/重放、broker 停止恢复 |
 | `verify-deployment.py` | **7/7** | 可执行 JAR 在全新临时 MySQL/Redis 启动、页面、真实备份、停服/重建 schema/恢复/重启；不证明上一版本 JAR 回退 |
 | 前端脚本 `node --check` | 新增/更新的业务脚本通过 | 语法检查，不等于真实浏览器点击式 E2E 或 WebSocket 帧捕获 |
+| `scripts/verify-browser.mjs` 真实 Chrome | **15/15 通过** | 真实页面编辑/审核/订阅/筛选/ES 搜索、实际 STOMP 帧、无 JS 报错、390px 横向溢出；不是生产环境 |
 
 各脚本结果来自其临时目录中的 `outcome.json`；临时目录保留在本机临时区，不应作为公开附件或上传到仓库。测试数字有覆盖交叉，**不要相加宣称“几百项全独立测试”**。
 
@@ -61,10 +62,11 @@
 - 真实 RabbitMQ 4 的发布确认、TTL 重试、死信、部分失败与 broker 停止恢复。
 - 真实进程可执行 JAR、数据库备份恢复并重启。
 - 既有通知 API 离线查询和真实新通知落库；既有通知 WebSocket 通道有阶段 2 回归。
+- 阶段 6 后补的真实 Chrome 验收实际打开 WebSocket、订阅 `/user/msg` 并收到订阅通知帧；同时修复了预览、空首页脚本、导航高亮和品牌对比度问题，详见 [浏览器验收](browser-acceptance.md)。
 
 **仅源码/设计支持，未做生产级动态验证：**
 
-- 在线订阅通知的 WebSocket 实际消息帧与多端浏览器重连体验。
+- 多端浏览器重连压力、Firefox/Safari/微信内置浏览器，以及生产环境在线推送。
 - 上一版本 JAR 在新 schema 上的实际二进制回退。
 - 生产 TLS/HA、容量、长稳压测、监控告警与真实第三方服务。
 - 真实生产 GitHub Actions 运行状态仍需查看远端。
