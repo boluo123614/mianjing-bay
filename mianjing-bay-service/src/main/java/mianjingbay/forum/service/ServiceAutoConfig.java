@@ -24,6 +24,7 @@ import org.springframework.context.annotation.Configuration;
         "mianjingbay.forum.service.notify.repository.mapper",
         "mianjingbay.forum.service.shortlink.repository.mapper",
         "mianjingbay.forum.service.image.repository.mapper",
+        "mianjingbay.forum.service.experience.repository.mapper",
 })
 public class ServiceAutoConfig {
 

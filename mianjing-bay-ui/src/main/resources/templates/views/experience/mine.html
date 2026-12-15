@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<div th:replace="components/layout/header :: head(~{::title}, ~{}, ~{})">
+  <title>我的面经 - 面经湾</title>
+</div>
+<link rel="stylesheet" href="/css/views/experience.css"/>
+<body id="body">
+<div th:replace="components/layout/navbar :: navbar"></div>
+<main class="mj-exp-page">
+  <section class="mj-exp-hero">
+    <div>
+      <h1>我的面经</h1>
+      <p>草稿、待审核、已上线与管理下架的内容都在这里，只对当前账号可见。</p>
+    </div>
+    <div class="mj-exp-actions">
+      <a class="mj-exp-btn" href="/article/experience">浏览面经库</a>
+      <a class="mj-exp-btn mj-exp-btn-primary" href="/article/experience/edit">写一篇面经</a>
+    </div>
+  </section>
+
+  <section class="mj-exp-panel">
+    <div class="mj-exp-tabs" id="mineTabs">
+      <button type="button" class="mj-exp-btn mj-exp-tab active" data-bucket="all">全部</button>
+      <button type="button" class="mj-exp-btn mj-exp-tab" data-bucket="draft">草稿</button>
+      <button type="button" class="mj-exp-btn mj-exp-tab" data-bucket="review">待审核</button>
+      <button type="button" class="mj-exp-btn mj-exp-tab" data-bucket="online">已上线</button>
+      <button type="button" class="mj-exp-btn mj-exp-tab" data-bucket="offline">已下架</button>
+    </div>
+    <div class="mj-exp-summary" id="mineSummary">正在加载…</div>
+  </section>
+
+  <section id="mineList" class="mj-exp-list" aria-live="polite"></section>
+  <div class="mj-exp-load"><button type="button" id="mineMore" class="mj-exp-btn" style="display:none">加载更多</button></div>
+  <div th:replace="components/layout/footer :: footer"></div>
+</main>
+<script src="/js/biz/experience.js"></script>
+<script>
+  ;(function ($, UI) {
+    "use strict";
+    var bucket = "all";
+    var cursor = null;
+    var loading = false;
+    function statusText(item) {
+      if (item.status === 1) return "已上线";
+      if (item.status === 2) return "待审核";
+      if (item.reviewRequired) return "已下架 · 修改后需重新送审";
+      return "草稿";
+    }
+    function render(item) {
+      var card = document.createElement("article");
+      card.className = "mj-exp-card";
+      var heading = UI.appendText(card, "h3", "", item.title || "未命名面经");
+      var chips = UI.appendText(card, "div", "mj-exp-chips", "");
+      UI.chip(chips, statusText(item), item.status === 2 ? "mj-exp-chip-warn" : "");
+      UI.chip(chips, item.companyName || "公司未填写");
+      UI.chip(chips, item.jobPositionName || "岗位未填写");
+      UI.chip(chips, item.recruitTypeLabel || "");
+      UI.chip(chips, item.batchYear ? item.batchYear + " " + (item.seasonLabel || "") : "");
+      UI.chip(chips, "版本 v" + item.version);
+      var meta = "最近更新：" + UI.dateTime(item.updatedAt);
+      if (item.firstPublishedAt) meta += " · 首次上线：" + UI.dateTime(item.firstPublishedAt);
+      UI.appendText(card, "div", "mj-exp-card-meta", meta);
+      var actions = UI.appendText(card, "div", "mj-exp-actions", "");
+      actions.style.marginTop = "12px";
+
+      var edit = UI.appendText(actions, "a", "mj-exp-btn", "编辑面经");
+      edit.href = "/article/experience/edit?articleId=" + encodeURIComponent(item.articleId);
+      if (item.status === 1) {
+        var view = UI.appendText(actions, "a", "mj-exp-btn", "查看详情");
+        view.href = item.urlSlug ? "/" + encodeURIComponent(item.urlSlug) : "/article/detail/" + item.articleId;
+      }
+      var remove = UI.appendText(actions, "button", "mj-exp-btn mj-exp-btn-danger", "删除");
+      remove.type = "button";
+      remove.onclick = function () {
+        if (!window.confirm("删除后将不再公开且不能继续编辑，确定删除这篇面经吗？")) return;
+        remove.disabled = true;
+        UI.post("/article/experience/api/delete", { articleId: item.articleId, expectedVersion: item.version })
+          .done(function () { load(true); });
+      };
+      $("#mineList").append(card);
+    }
+    function load(reset) {
+      if (loading) return;
+      if (reset) {
+        cursor = null;
+        $("#mineList").empty();
+        $("#mineSummary").text("正在加载…");
+      }
+      var params = { bucket: bucket, size: 10 };
+      if (!reset && cursor) params.cursor = cursor;
+      loading = true;
+      $("#mineMore").prop("disabled", true).text("加载中…");
+      UI.get("/article/experience/api/mine", params).done(function (page) {
+        $("#mineSummary").text("共 " + page.total + " 篇面经");
+        (page.list || []).forEach(render);
+        cursor = page.nextCursor || null;
+        if (reset && (!page.list || page.list.length === 0)) {
+          UI.appendText($("#mineList")[0], "div", "mj-exp-empty", "这里还没有面经，先写下一篇吧。");
+        }
+        $("#mineMore").toggle(Boolean(page.hasMore && cursor)).text("加载更多");
+      }).fail(function (failure) {
+        if (reset) $("#mineSummary").text("加载失败：" + failure.message);
+      }).always(function () {
+        loading = false;
+        $("#mineMore").prop("disabled", false);
+      });
+    }
+    $(function () {
+      $("#mineTabs").on("click", ".mj-exp-tab", function () {
+        $(".mj-exp-tab").removeClass("active");
+        $(this).addClass("active");
+        bucket = $(this).data("bucket");
+        load(true);
+      });
+      $("#mineMore").on("click", function () { load(false); });
+      load(true);
+    });
+  })(jQuery, window.ExperienceUI);
+</script>
+</body>
+</html>

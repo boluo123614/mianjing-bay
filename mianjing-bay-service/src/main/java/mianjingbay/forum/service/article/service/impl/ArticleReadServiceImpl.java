@@ -30,6 +30,7 @@ import mianjingbay.forum.service.article.service.CategoryService;
 import mianjingbay.forum.service.article.service.search.ArticleSearchResult;
 import mianjingbay.forum.service.article.service.search.ArticleSearchService;
 import mianjingbay.forum.service.sensitive.service.SensitiveBypassService;
+import mianjingbay.forum.service.experience.service.ExperienceReadService;
 import mianjingbay.forum.service.statistics.service.CountService;
 import mianjingbay.forum.service.user.repository.entity.UserFootDO;
 import mianjingbay.forum.service.user.service.UserFootService;
@@ -90,6 +91,9 @@ public class ArticleReadServiceImpl implements ArticleReadService {
 
     @Autowired
     private ArticleSearchService articleSearchService;
+
+    @Autowired
+    private ExperienceReadService experienceReadService;
 
     @Override
     public ArticleDO queryBasicArticle(Long articleId) {
@@ -167,6 +171,7 @@ public class ArticleReadServiceImpl implements ArticleReadService {
         Long articleId = stored.getId();
         ArticleDTO article = ArticleConverter.toDto(stored);
         article.setContent(articleDao.findLatestDetail(articleId).getContent());
+        article.setExperience(experienceReadService.queryDetail(articleId));
         // 更新分类相关信息
         CategoryDTO category = article.getCategory();
         category.setCategory(categoryService.queryCategoryName(category.getCategoryId()));

@@ -52,6 +52,7 @@ import mianjingbay.forum.service.article.service.CategoryService;
 import mianjingbay.forum.service.comment.repository.entity.CommentDO;
 import mianjingbay.forum.service.comment.service.CommentReadService;
 import mianjingbay.forum.service.comment.service.CommentWriteService;
+import mianjingbay.forum.service.experience.service.ExperienceWriteService;
 import mianjingbay.forum.service.user.service.UserFootService;
 import mianjingbay.forum.service.user.service.UserRelationService;
 import mianjingbay.forum.service.user.service.UserService;
@@ -59,6 +60,7 @@ import mianjingbay.forum.web.front.miniprogram.service.WxMiniProgramAuthService;
 import org.apache.commons.lang3.StringEscapeUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -97,6 +99,9 @@ public class WxMiniProgramRestController {
     private final UserFootService userFootService;
     private final UserRelationService userRelationService;
     private final UserService userService;
+
+    @Autowired
+    private ExperienceWriteService experienceWriteService;
 
     public WxMiniProgramRestController(WxMiniProgramAuthService authService,
                                        ArticleReadService articleReadService,
@@ -214,7 +219,14 @@ public class WxMiniProgramRestController {
             return invalid;
         }
         ArticleDTO article = articleReadService.queryDetailArticleInfo(articleId);
-        Long savedArticleId = articleWriteService.saveArticle(buildDraftPublishReq(article, basic), ReqInfoContext.getReqInfo().getUserId());
+        Long savedArticleId;
+        if (article.getExperience() != null) {
+            experienceWriteService.submitExistingDraft(articleId, ReqInfoContext.getReqInfo().getUserId());
+            savedArticleId = articleId;
+        } else {
+            savedArticleId = articleWriteService.saveArticle(buildDraftPublishReq(article, basic),
+                    ReqInfoContext.getReqInfo().getUserId());
+        }
         ArticleDO saved = articleReadService.queryBasicArticle(savedArticleId);
         Map<String, Object> result = new HashMap<>();
         result.put("articleId", savedArticleId);

@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<div th:replace="components/layout/header :: head(~{::title}, ~{}, ~{})">
+  <title>写面经 - 面经湾</title>
+</div>
+<link rel="stylesheet" href="/editormd/css/editormd.css" th:href="${global.siteInfo.oss + '/editormd/css/editormd.css'}"/>
+<link rel="stylesheet" href="/css/views/experience.css"/>
+<script src="/editormd/editormd.js" th:src="${global.siteInfo.oss + '/editormd/editormd.js'}"></script>
+<body id="body">
+<div th:replace="components/layout/navbar :: navbar"></div>
+<main class="mj-exp-page">
+  <section class="mj-exp-hero">
+    <div>
+      <h1 id="editorHeading">写面经</h1>
+      <p>用一篇文章记录一次完整应聘经历；正文仍使用 Markdown，面试轮次由服务端按提交顺序编号。</p>
+    </div>
+    <div class="mj-exp-actions">
+      <a class="mj-exp-btn" href="/article/experience/mine">返回我的面经</a>
+    </div>
+  </section>
+
+  <form id="experienceForm" th:attr="data-article-id=${articleId},data-oss=${global.siteInfo.oss}" onsubmit="return false">
+    <section class="mj-exp-panel">
+      <h2 style="font-size:18px;margin:0 0 13px">文章内容</h2>
+      <div class="mj-exp-form-grid">
+        <div class="mj-exp-field mj-exp-field-wide"><label for="title">标题</label><input id="title" maxlength="120" placeholder="例如：某公司 Java 后端秋招面经"/></div>
+        <div class="mj-exp-field"><label for="shortTitle">短标题（可选）</label><input id="shortTitle" maxlength="120"/></div>
+        <div class="mj-exp-field"><label for="urlSlug">文章地址 Slug（可选）</label><input id="urlSlug" maxlength="100" autocomplete="off" spellcheck="false" placeholder="留空自动生成，已有文章地址固定"/></div>
+        <div class="mj-exp-field"><label for="categoryId">文章分类</label><select id="categoryId"><option th:each="category : ${categories}" th:value="${category.categoryId}" th:text="${category.category}"></option></select></div>
+        <div class="mj-exp-field"><label for="tagIds">技术标签（按住 Ctrl / Command 可多选，1～3 个）</label><select id="tagIds" multiple="multiple" size="5"><option th:each="tag : ${tags}" th:value="${tag.tagId}" th:text="${tag.tag}"></option></select></div>
+        <div class="mj-exp-field mj-exp-field-wide"><label for="summary">摘要（最多 300 字）</label><textarea id="summary" maxlength="300" placeholder="简要说明公司、岗位、批次和这场面试的特点"></textarea></div>
+      </div>
+      <div class="mj-exp-field mj-exp-field-wide" style="margin-top:14px">
+        <label>正文 Markdown</label>
+        <div id="paiEditor" class="mj-exp-editor"><textarea id="contentEditor" style="display:none"></textarea></div>
+      </div>
+    </section>
+
+    <section class="mj-exp-panel">
+      <h2 style="font-size:18px;margin:0 0 13px">应聘场景</h2>
+      <div class="mj-exp-form-grid">
+        <div class="mj-exp-field"><label for="companyId">公司</label><select id="companyId"><option value="">请选择公司</option></select></div>
+        <div class="mj-exp-field"><label for="jobPositionId">岗位</label><select id="jobPositionId"><option value="">请选择岗位</option></select></div>
+        <div class="mj-exp-field"><label for="recruitType">招聘类型</label><select id="recruitType"><option value="">请选择</option></select></div>
+        <div class="mj-exp-field"><label for="batchYear">批次年份</label><input id="batchYear" type="number" min="2000" max="2100" placeholder="例如 2027"/></div>
+        <div class="mj-exp-field"><label for="season">春秋批次</label><select id="season"><option value="">请选择</option></select></div>
+        <div class="mj-exp-field"><label for="overallResult">整体结果</label><select id="overallResult"><option value="">请选择</option></select></div>
+        <div class="mj-exp-field"><label for="difficulty">难度</label><select id="difficulty"><option value="">请选择</option><option value="1">1 · 很基础</option><option value="2">2 · 较基础</option><option value="3">3 · 中等</option><option value="4">4 · 较难</option><option value="5">5 · 很难</option></select></div>
+      </div>
+      <p class="mj-exp-help">草稿可以先不填这些字段；提交审核或发布前必须全部补齐。公司或岗位停用后不能新选择，已有内容仍会保留。</p>
+    </section>
+
+    <section class="mj-exp-panel">
+      <div class="mj-exp-toolbar" style="margin-top:0">
+        <div>
+          <h2 style="font-size:18px;margin:0 0 4px">面试轮次</h2>
+          <p class="mj-exp-help" style="margin:0">按实际发生顺序添加。阶段内序号由服务端自动计算：两个技术面依次是技术一面、技术二面。</p>
+        </div>
+        <button type="button" class="mj-exp-btn" id="addRound">＋ 添加一轮</button>
+      </div>
+      <div id="roundList"></div>
+    </section>
+
+    <section class="mj-exp-panel">
+      <div class="mj-exp-toolbar" style="margin:0">
+        <div class="mj-exp-help" id="saveHint">保存草稿不会公开；提交后普通作者需要等待审核，重新送审期间暂停公开展示。</div>
+        <div class="mj-exp-actions">
+          <button type="button" class="mj-exp-btn" id="saveDraft">保存草稿</button>
+          <button type="button" class="mj-exp-btn mj-exp-btn-primary" id="submitPost">提交审核 / 发布</button>
+        </div>
+      </div>
+    </section>
+  </form>
+  <div th:replace="components/layout/footer :: footer"></div>
+</main>
+<script src="/js/biz/experience.js"></script>
+<script>
+  ;(function ($, UI) {
+    "use strict";
+    var form = $("#experienceForm");
+    var articleId = form.attr("data-article-id") || null;
+    if (articleId === "null") articleId = null;
+    var currentVersion = null;
+    var optionsData = null;
+    var editor = null;
+    var submitting = false;
+
+    function initializeEditor(oss) {
+      editor = editormd("paiEditor", {
+        path: (oss || "") + "/editormd/lib/",
+        width: "100%",
+        height: 470,
+        watch: false,
+        saveHTMLToTextarea: false,
+        codeFold: true,
+        searchReplace: true,
+        htmlDecode: false,
+        emoji: true,
+        taskList: true,
+        tocm: true,
+        tex: true,
+        flowChart: false,
+        sequenceDiagram: false,
+        toolbarIcons: function () {
+          return ["undo", "redo", "|", "bold", "del", "italic", "quote", "|", "h1", "h2", "h3", "|",
+            "list-ul", "list-ol", "hr", "|", "link", "image", "code", "code-block", "table", "|",
+            "watch", "fullscreen", "clear", "|", "help"];
+        }
+      });
+    }
+
+    function addRound(stage, result) {
+      var row = document.createElement("div");
+      row.className = "mj-exp-round-row";
+      var index = UI.appendText(row, "span", "mj-exp-round-index", "第 " + ($("#roundList .mj-exp-round-row").length + 1) + " 轮");
+      var stageField = UI.appendText(row, "div", "mj-exp-field", "");
+      UI.appendText(stageField, "label", "", "面试阶段");
+      var stageSelect = document.createElement("select");
+      stageSelect.className = "round-stage";
+      UI.fillSelect(stageSelect, optionsData.stages || [], "请选择阶段");
+      stageSelect.value = stage || "";
+      stageField.appendChild(stageSelect);
+      var resultField = UI.appendText(row, "div", "mj-exp-field", "");
+      UI.appendText(resultField, "label", "", "本轮结果（可选）");
+      var resultSelect = document.createElement("select");
+      resultSelect.className = "round-result";
+      UI.fillSelect(resultSelect, optionsData.results || [], "未填写 / 未出结果");
+      resultSelect.value = result || "";
+      resultField.appendChild(resultSelect);
+      var remove = UI.appendText(row, "button", "mj-exp-btn mj-exp-btn-danger", "移除");
+      remove.type = "button";
+      remove.onclick = function () {
+        $(row).remove();
+        renumberRounds();
+      };
+      $("#roundList").append(row);
+      renumberRounds();
+    }
+    function renumberRounds() {
+      $("#roundList .mj-exp-round-row").each(function (index) { $(this).find(".mj-exp-round-index").text("第 " + (index + 1) + " 轮"); });
+    }
+    function ensureSelectValue(id, value, text) {
+      var select = $("#" + id);
+      if (!value) { select.val(""); return; }
+      if (select.find('option[value="' + String(value) + '"]').length === 0) {
+        $("<option></option>").val(String(value)).text((text || value) + "（已停用）").appendTo(select);
+      }
+      select.val(String(value));
+    }
+    function setValue(id, value) {
+      $("#" + id).val(value === null || value === undefined ? "" : String(value));
+    }
+
+    function applyArticle(article) {
+      var experience = article.experience;
+      if (!experience || !experience.meta) {
+        toastr.error("没有找到这篇面经的结构化数据");
+        return;
+      }
+      var meta = experience.meta;
+      currentVersion = meta.version;
+      $("#editorHeading").text("编辑面经");
+      $("#saveHint").text("当前版本 v" + meta.version + "。保存时会校验版本；若其他页面已修改，请刷新后再编辑。");
+      $("#urlSlug").prop("readonly", true);
+      setValue("title", article.title);
+      setValue("shortTitle", article.shortTitle);
+      setValue("summary", article.summary);
+      setValue("urlSlug", article.urlSlug);
+      setValue("categoryId", article.category ? article.category.categoryId : "");
+      setValue("tagIds", (article.tags || []).map(function (tag) { return String(tag.tagId); }));
+      if (editor && editor.setMarkdown) editor.setMarkdown(article.content || "");
+      ensureSelectValue("companyId", meta.companyId, meta.companyName);
+      ensureSelectValue("jobPositionId", meta.jobPositionId, meta.jobPositionName);
+      setValue("recruitType", meta.recruitType);
+      setValue("batchYear", meta.batchYear);
+      setValue("season", meta.season);
+      setValue("overallResult", meta.overallResult);
+      setValue("difficulty", meta.difficulty);
+      $("#roundList").empty();
+      (experience.rounds || []).forEach(function (round) { addRound(round.stageCode, round.roundResult); });
+      if (!experience.rounds || experience.rounds.length === 0) addRound("", "");
+    }
+
+    function optionalNumber(id) {
+      var v = $.trim($("#" + id).val());
+      return v === "" ? null : Number(v);
+    }
+    function collect(action) {
+      var tagIds = ($("#tagIds").val() || []).map(Number);
+      var rounds = [];
+      $("#roundList .mj-exp-round-row").each(function () {
+        var stage = $(this).find(".round-stage").val();
+        var result = $(this).find(".round-result").val();
+        if (stage || result) rounds.push({ stageCode: stage, roundResult: result || null });
+      });
+      var payload = {
+        title: $.trim($("#title").val()),
+        shortTitle: $.trim($("#shortTitle").val()),
+        summary: $.trim($("#summary").val()),
+        content: editor ? editor.getMarkdown() : "",
+        categoryId: optionalNumber("categoryId"),
+        tagIds: tagIds,
+        urlSlug: $.trim($("#urlSlug").val()),
+        source: 2,
+        articleType: "BLOG",
+        actionType: action,
+        experience: {
+          companyId: optionalNumber("companyId"),
+          jobPositionId: optionalNumber("jobPositionId"),
+          recruitType: $("#recruitType").val() || null,
+          batchYear: optionalNumber("batchYear"),
+          season: $("#season").val() || null,
+          overallResult: $("#overallResult").val() || null,
+          difficulty: optionalNumber("difficulty")
+        },
+        rounds: rounds
+      };
+      if (articleId) {
+        payload.articleId = Number(articleId);
+        payload.expectedVersion = currentVersion;
+      }
+      return payload;
+    }
+    function submit(action) {
+      if (submitting) return;
+      var payload = collect(action);
+      if (!payload.title) { toastr.error("请填写标题"); return; }
+      if (!payload.content) { toastr.error("请填写正文"); return; }
+      if (!payload.categoryId) { toastr.error("请选择文章分类"); return; }
+      if (payload.tagIds.length < 1 || payload.tagIds.length > 3) { toastr.error("请选择 1 到 3 个技术标签"); return; }
+      if (action === "post") {
+        var e = payload.experience;
+        if (!e.companyId || !e.jobPositionId || !e.recruitType || !e.batchYear || !e.season
+          || !e.overallResult || !e.difficulty || payload.rounds.length === 0) {
+          toastr.error("提交前请补全公司、岗位、招聘类型、批次年份、季节、结果、难度和至少一轮面试");
+          return;
+        }
+      }
+      submitting = true;
+      $("#saveDraft, #submitPost").prop("disabled", true);
+      UI.post("/article/experience/api/save", payload).done(function (result) {
+        toastr.success(action === "save" ? "草稿已保存" : (result.status === 1 ? "面经已发布" : "已提交审核"));
+        window.location = action === "save"
+          ? "/article/experience/edit?articleId=" + encodeURIComponent(result.articleId)
+          : "/article/experience/mine";
+      }).always(function () {
+        submitting = false;
+        $("#saveDraft, #submitPost").prop("disabled", false);
+      });
+    }
+
+    $(function () {
+      initializeEditor(form.attr("data-oss"));
+      UI.get("/article/experience/api/options").done(function (options) {
+        optionsData = options;
+        UI.fillSelect("companyId", options.companies || [], "请选择公司");
+        UI.fillSelect("jobPositionId", options.positions || [], "请选择岗位");
+        UI.fillSelect("recruitType", options.recruitTypes || [], "请选择");
+        UI.fillSelect("season", options.seasons || [], "请选择");
+        UI.fillSelect("overallResult", options.results || [], "请选择");
+        if (!articleId) addRound("", "");
+        else {
+          UI.get("/article/experience/api/edit", { articleId: articleId }).done(applyArticle).fail(function () {
+            $("#editorHeading").text("无法编辑这篇面经");
+          });
+        }
+      }).fail(function () { $("#saveHint").text("选项加载失败，请刷新页面后重试。"); });
+      $("#addRound").on("click", function () { addRound("", ""); });
+      $("#saveDraft").on("click", function () { submit("save"); });
+      $("#submitPost").on("click", function () { submit("post"); });
+    });
+  })(jQuery, window.ExperienceUI);
+</script>
+</body>
+</html>

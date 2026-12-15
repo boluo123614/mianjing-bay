@@ -1,0 +1,160 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="mianjingbay.forum.service.experience.repository.mapper.ExperienceMetaMapper">
+
+    <sql id="publicColumns">
+        SELECT a.id AS articleId, a.title AS title, a.short_title AS shortTitle,
+               a.url_slug AS urlSlug, a.summary AS summary, a.picture AS cover,
+               a.user_id AS authorId, a.status AS status, a.review_required AS reviewRequired,
+               a.read_type AS readType, a.update_time AS updatedAt,
+               em.first_published_at AS firstPublishedAt, em.version AS version,
+               em.company_id AS companyId, c.company_name AS companyName, c.enabled AS companyEnabled,
+               em.job_position_id AS jobPositionId, jp.position_name AS jobPositionName,
+               jp.category_code AS jobCategoryCode, jp.enabled AS jobPositionEnabled,
+               em.recruit_type AS recruitType, em.batch_year AS batchYear,
+               em.season AS season, em.overall_result AS overallResult, em.difficulty AS difficulty
+        FROM experience_meta em
+        INNER JOIN article a ON a.id = em.article_id
+        LEFT JOIN company c ON c.id = em.company_id
+        LEFT JOIN job_position jp ON jp.id = em.job_position_id
+    </sql>
+
+    <sql id="publicWhere">
+        WHERE a.deleted = 0
+          AND a.status = 1
+          AND em.first_published_at IS NOT NULL
+          AND NOT EXISTS (
+              SELECT 1
+              FROM column_article ca
+              LEFT JOIN column_info ci ON ci.id = ca.column_id
+              WHERE ca.article_id = a.id AND (ci.id IS NULL OR ci.state = 0)
+          )
+        <if test="req.companyId != null">
+            AND em.company_id = #{req.companyId}
+        </if>
+        <if test="req.jobPositionId != null">
+            AND em.job_position_id = #{req.jobPositionId}
+        </if>
+        <if test="req.recruitType != null and req.recruitType != ''">
+            AND em.recruit_type = #{req.recruitType}
+        </if>
+        <if test="req.batchYear != null">
+            AND em.batch_year = #{req.batchYear}
+        </if>
+        <if test="req.season != null and req.season != ''">
+            AND em.season = #{req.season}
+        </if>
+        <if test="req.overallResult != null and req.overallResult != ''">
+            AND em.overall_result = #{req.overallResult}
+        </if>
+        <if test="req.difficulty != null">
+            AND em.difficulty = #{req.difficulty}
+        </if>
+        <if test="req.roundStage != null and req.roundStage != ''">
+            AND EXISTS (
+                SELECT 1 FROM experience_round er
+                WHERE er.article_id = em.article_id
+                  AND er.stage_code = #{req.roundStage}
+                  AND er.stage_order = #{req.roundOrder}
+                <if test="req.roundResult != null and req.roundResult != ''">
+                  AND er.round_result = #{req.roundResult}
+                </if>
+            )
+        </if>
+    </sql>
+
+    <select id="listPublic" resultType="mianjingbay.forum.api.model.vo.experience.ExperienceListItemDTO">
+        <include refid="publicColumns"/>
+        <include refid="publicWhere"/>
+        <if test="cursorTime != null and cursorId != null">
+            AND (
+                em.first_published_at &lt; #{cursorTime}
+                OR (em.first_published_at = #{cursorTime} AND a.id &lt; #{cursorId})
+            )
+        </if>
+        ORDER BY em.first_published_at DESC, a.id DESC
+        LIMIT #{limit}
+    </select>
+
+    <select id="countPublic" resultType="long">
+        SELECT COUNT(*)
+        FROM experience_meta em
+        INNER JOIN article a ON a.id = em.article_id
+        <include refid="publicWhere"/>
+    </select>
+
+    <sql id="ownerColumns">
+        SELECT a.id AS articleId, a.title AS title, a.short_title AS shortTitle,
+               a.url_slug AS urlSlug, a.summary AS summary, a.picture AS cover,
+               a.user_id AS authorId, a.status AS status, a.review_required AS reviewRequired,
+               a.read_type AS readType, a.update_time AS updatedAt,
+               em.first_published_at AS firstPublishedAt, em.version AS version,
+               em.company_id AS companyId, c.company_name AS companyName, c.enabled AS companyEnabled,
+               em.job_position_id AS jobPositionId, jp.position_name AS jobPositionName,
+               jp.category_code AS jobCategoryCode, jp.enabled AS jobPositionEnabled,
+               em.recruit_type AS recruitType, em.batch_year AS batchYear,
+               em.season AS season, em.overall_result AS overallResult, em.difficulty AS difficulty
+        FROM experience_meta em
+        INNER JOIN article a ON a.id = em.article_id
+        LEFT JOIN company c ON c.id = em.company_id
+        LEFT JOIN job_position jp ON jp.id = em.job_position_id
+    </sql>
+
+    <sql id="mineWhere">
+        WHERE a.deleted = 0 AND a.user_id = #{userId}
+        <choose>
+            <when test="bucket == 'draft'">
+                AND a.status = 0 AND COALESCE(a.review_required, 0) = 0
+            </when>
+            <when test="bucket == 'review'">
+                AND a.status = 2
+            </when>
+            <when test="bucket == 'online'">
+                AND a.status = 1
+            </when>
+            <when test="bucket == 'offline'">
+                AND a.status = 0 AND a.review_required = 1
+            </when>
+        </choose>
+    </sql>
+
+    <select id="listMine" resultType="mianjingbay.forum.api.model.vo.experience.ExperienceListItemDTO">
+        <include refid="ownerColumns"/>
+        <include refid="mineWhere"/>
+        <if test="cursorTime != null and cursorId != null">
+            AND (
+                a.update_time &lt; #{cursorTime}
+                OR (a.update_time = #{cursorTime} AND a.id &lt; #{cursorId})
+            )
+        </if>
+        ORDER BY a.update_time DESC, a.id DESC
+        LIMIT #{limit}
+    </select>
+
+    <select id="countMine" resultType="long">
+        SELECT COUNT(*)
+        FROM experience_meta em
+        INNER JOIN article a ON a.id = em.article_id
+        <include refid="mineWhere"/>
+    </select>
+
+    <select id="listAdmin" resultType="mianjingbay.forum.api.model.vo.experience.ExperienceListItemDTO">
+        <include refid="ownerColumns"/>
+        WHERE a.deleted = 0
+        <if test="status != null">
+            AND a.status = #{status}
+        </if>
+        ORDER BY a.update_time DESC, a.id DESC
+        LIMIT #{offset}, #{limit}
+    </select>
+
+    <select id="countAdmin" resultType="long">
+        SELECT COUNT(*)
+        FROM experience_meta em
+        INNER JOIN article a ON a.id = em.article_id
+        WHERE a.deleted = 0
+        <if test="status != null">
+            AND a.status = #{status}
+        </if>
+    </select>
+</mapper>

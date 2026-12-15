@@ -83,6 +83,13 @@ public class ArticleTagDao extends ServiceImpl<ArticleTagMapper, ArticleTagDO> {
         return baseMapper.listArticleTagDetails(articleId);
     }
 
+    public List<TagDTO> queryArticleTagDetails(Collection<Long> articleIds) {
+        if (articleIds == null || articleIds.isEmpty()) {
+            return new ArrayList<>();
+        }
+        return baseMapper.listArticleTagDetailsByArticleIds(articleIds);
+    }
+
 
     public List<ArticleTagDO> listArticleTags(@Param("articleId") Long articleId) {
         return lambdaQuery().eq(ArticleTagDO::getArticleId, articleId).eq(ArticleTagDO::getDeleted, YesOrNoEnum.NO.getCode()).list();

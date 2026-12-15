@@ -20,6 +20,7 @@ import mianjingbay.forum.service.article.service.ArticleWriteService;
 import mianjingbay.forum.service.article.service.ColumnSettingService;
 import mianjingbay.forum.service.article.service.ContentSlugService;
 import mianjingbay.forum.service.image.service.ImageService;
+import mianjingbay.forum.service.experience.repository.mapper.ExperienceMetaMapper;
 import mianjingbay.forum.service.user.service.AuthorWhiteListService;
 import mianjingbay.forum.service.user.service.UserFootService;
 import lombok.extern.slf4j.Slf4j;
@@ -70,6 +71,9 @@ public class ArticleWriteServiceImpl implements ArticleWriteService {
     @Autowired
     private SensitiveService sensitiveService;
 
+    @Autowired
+    private ExperienceMetaMapper experienceMetaMapper;
+
     // 构造方法的注入方式
     public ArticleWriteServiceImpl(ArticleDao articleDao, ArticleTagDao articleTagDao) {
         this.articleDao = articleDao;
@@ -84,6 +88,19 @@ public class ArticleWriteServiceImpl implements ArticleWriteService {
      */
     @Override
     public Long saveArticle(ArticlePostReq req, Long author) {
+        if (!NumUtil.nullOrZero(req.getArticleId())
+                && experienceMetaMapper.selectById(req.getArticleId()) != null) {
+            throw ExceptionUtil.of(StatusEnum.ILLEGAL_ARGUMENTS_MIXED, "该文章是结构化面经，请使用面经编辑入口");
+        }
+        return saveArticleInternal(req, author);
+    }
+
+    @Override
+    public Long saveExperienceArticle(ArticlePostReq req, Long author) {
+        return saveArticleInternal(req, author);
+    }
+
+    private Long saveArticleInternal(ArticlePostReq req, Long author) {
         if (req.deleted() || (req.getStatus() != null && PushStatusEnum.formCode(req.getStatus()).getCode() != req.getStatus())
                 || (req.getReadType() != null && ArticleReadTypeEnum.typeOf(req.getReadType()) == null)) {
             throw ExceptionUtil.of(StatusEnum.ILLEGAL_ARGUMENTS_MIXED, "文章状态或阅读方式无效");
@@ -230,6 +247,9 @@ public class ArticleWriteServiceImpl implements ArticleWriteService {
     @Transactional(rollbackFor = Exception.class)
     public void deleteArticle(Long articleId, Long loginUserId) {
         ArticleDO dto = articleDao.getByIdForUpdate(articleId);
+        if (dto != null && experienceMetaMapper.selectById(articleId) != null) {
+            throw ExceptionUtil.of(StatusEnum.ILLEGAL_ARGUMENTS_MIXED, "结构化面经请在面经管理入口删除");
+        }
         if (dto != null && !Objects.equals(dto.getUserId(), loginUserId)) {
             // 没有权限
             throw ExceptionUtil.of(StatusEnum.FORBID_ERROR_MIXED, "请确认文章是否属于您!");

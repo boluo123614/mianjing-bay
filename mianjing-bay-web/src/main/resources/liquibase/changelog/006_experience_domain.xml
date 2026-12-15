@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="utf-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+    http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-3.5.xsd">
+
+    <changeSet id="20261215_experience_domain" author="DeepSeek">
+        <sql dbms="mysql">
+            CREATE TABLE `company` (
+                `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+                `company_name` VARCHAR(120) NOT NULL,
+                `normalized_name` VARCHAR(160) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
+                `enabled` TINYINT NOT NULL DEFAULT 1,
+                `create_time` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                `update_time` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+                PRIMARY KEY (`id`),
+                UNIQUE KEY `uk_company_normalized_name` (`normalized_name`),
+                CONSTRAINT `chk_company_enabled` CHECK (`enabled` IN (0, 1))
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='面经公司';
+
+            CREATE TABLE `job_position` (
+                `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+                `position_name` VARCHAR(120) NOT NULL,
+                `normalized_name` VARCHAR(160) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
+                `category_code` VARCHAR(24) CHARACTER SET ascii NOT NULL,
+                `enabled` TINYINT NOT NULL DEFAULT 1,
+                `create_time` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                `update_time` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+                PRIMARY KEY (`id`),
+                UNIQUE KEY `uk_job_position_normalized_name` (`normalized_name`),
+                CONSTRAINT `chk_job_position_enabled` CHECK (`enabled` IN (0, 1))
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='面经岗位，独立于公司';
+
+            CREATE TABLE `experience_meta` (
+                `article_id` BIGINT UNSIGNED NOT NULL,
+                `company_id` BIGINT UNSIGNED NULL,
+                `job_position_id` BIGINT UNSIGNED NULL,
+                `recruit_type` VARCHAR(24) CHARACTER SET ascii NULL,
+                `batch_year` SMALLINT UNSIGNED NULL,
+                `season` VARCHAR(16) CHARACTER SET ascii NULL,
+                `overall_result` VARCHAR(24) CHARACTER SET ascii NULL,
+                `difficulty` TINYINT UNSIGNED NULL,
+                `first_published_at` DATETIME(3) NULL,
+                `version` BIGINT UNSIGNED NOT NULL DEFAULT 1,
+                `create_time` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                `update_time` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+                PRIMARY KEY (`article_id`),
+                KEY `idx_experience_published` (`first_published_at`, `article_id`),
+                KEY `idx_experience_company_published` (`company_id`, `first_published_at`, `article_id`),
+                KEY `idx_experience_position_published` (`job_position_id`, `first_published_at`, `article_id`),
+                CONSTRAINT `fk_experience_article` FOREIGN KEY (`article_id`) REFERENCES `article` (`id`) ON DELETE RESTRICT,
+                CONSTRAINT `fk_experience_company` FOREIGN KEY (`company_id`) REFERENCES `company` (`id`) ON DELETE RESTRICT,
+                CONSTRAINT `fk_experience_position` FOREIGN KEY (`job_position_id`) REFERENCES `job_position` (`id`) ON DELETE RESTRICT,
+                CONSTRAINT `chk_experience_difficulty` CHECK (`difficulty` IS NULL OR `difficulty` BETWEEN 1 AND 5),
+                CONSTRAINT `chk_experience_batch_year` CHECK (`batch_year` IS NULL OR `batch_year` BETWEEN 2000 AND 2100),
+                CONSTRAINT `chk_experience_version` CHECK (`version` &gt;= 1)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='面经结构化元数据，一篇文章最多一行';
+
+            CREATE TABLE `experience_round` (
+                `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+                `article_id` BIGINT UNSIGNED NOT NULL,
+                `display_order` INT UNSIGNED NOT NULL,
+                `stage_code` VARCHAR(24) CHARACTER SET ascii NOT NULL,
+                `stage_order` INT UNSIGNED NOT NULL,
+                `round_result` VARCHAR(24) CHARACTER SET ascii NULL,
+                `create_time` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                `update_time` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+                PRIMARY KEY (`id`),
+                UNIQUE KEY `uk_experience_round_order` (`article_id`, `display_order`),
+                UNIQUE KEY `uk_experience_round_stage` (`article_id`, `stage_code`, `stage_order`),
+                KEY `idx_experience_round_filter` (`stage_code`, `stage_order`, `round_result`, `article_id`),
+                CONSTRAINT `fk_experience_round_meta` FOREIGN KEY (`article_id`) REFERENCES `experience_meta` (`article_id`) ON DELETE CASCADE,
+                CONSTRAINT `chk_experience_round_orders` CHECK (`display_order` &gt;= 1 AND `stage_order` &gt;= 1)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='面经面试轮次，顺序与阶段内顺序由服务端生成';
+        </sql>
+        <rollback>
+            <dropTable tableName="experience_round"/>
+            <dropTable tableName="experience_meta"/>
+            <dropTable tableName="job_position"/>
+            <dropTable tableName="company"/>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

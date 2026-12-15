@@ -28,3 +28,7 @@ UserSessionRevocationTest
 WxCallbackSignatureTest
 WxMiniProgramAuthServiceTest
 WxMiniProgramRestControllerTest
+ExperienceCursorCodecTest
+ExperienceNameNormalizerTest
+ExperienceReadServiceTest
+ExperienceWriteServiceTest

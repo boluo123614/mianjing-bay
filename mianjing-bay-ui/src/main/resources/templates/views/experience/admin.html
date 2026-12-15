@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<div th:replace="components/layout/header :: head(~{::title}, ~{}, ~{})">
+  <title>面经管理 - 面经湾</title>
+</div>
+<link rel="stylesheet" href="/css/views/experience.css"/>
+<body id="body">
+<div th:replace="components/layout/navbar :: navbar"></div>
+<main class="mj-exp-page">
+  <section class="mj-exp-hero">
+    <div>
+      <h1>面经管理</h1>
+      <p>仅管理员和运营可见：维护公司与岗位，预览、审核、上下架或删除面经。</p>
+    </div>
+    <div class="mj-exp-actions"><a class="mj-exp-btn" href="/article/experience">查看面经库</a></div>
+  </section>
+
+  <section class="mj-exp-panel">
+    <h2 style="font-size:18px;margin:0 0 12px">公司维护</h2>
+    <form id="companyForm" class="mj-exp-inline-form" onsubmit="return false">
+      <input id="companyFormId" type="hidden"/>
+      <div class="mj-exp-field"><label for="companyName">公司展示名称</label><input id="companyName" maxlength="120" placeholder="例如 星河科技"/></div>
+      <div class="mj-exp-field" style="min-width:auto"><label><input id="companyEnabled" type="checkbox" checked style="width:auto"/> 启用</label></div>
+      <button type="button" id="saveCompany" class="mj-exp-btn mj-exp-btn-primary">保存公司</button>
+      <button type="button" id="cancelCompany" class="mj-exp-btn">清空</button>
+    </form>
+    <p class="mj-exp-help">名称按 Unicode 归一、去首尾空白、合并空白和小写后判重；停用只是禁止新选择，不删除历史关联。</p>
+    <div style="overflow-x:auto"><table class="mj-exp-table"><thead><tr><th>ID</th><th>公司名称</th><th>状态</th><th>操作</th></tr></thead><tbody id="companyRows"></tbody></table></div>
+  </section>
+
+  <section class="mj-exp-panel">
+    <h2 style="font-size:18px;margin:0 0 12px">岗位维护</h2>
+    <form id="jobForm" class="mj-exp-inline-form" onsubmit="return false">
+      <input id="jobFormId" type="hidden"/>
+      <div class="mj-exp-field"><label for="jobName">岗位名称</label><input id="jobName" maxlength="120" placeholder="例如 Java 后端开发"/></div>
+      <div class="mj-exp-field"><label for="jobCategory">岗位大类</label><select id="jobCategory"></select></div>
+      <div class="mj-exp-field" style="min-width:auto"><label><input id="jobEnabled" type="checkbox" checked style="width:auto"/> 启用</label></div>
+      <button type="button" id="saveJob" class="mj-exp-btn mj-exp-btn-primary">保存岗位</button>
+      <button type="button" id="cancelJob" class="mj-exp-btn">清空</button>
+    </form>
+    <div style="overflow-x:auto"><table class="mj-exp-table"><thead><tr><th>ID</th><th>岗位名称</th><th>岗位大类</th><th>状态</th><th>操作</th></tr></thead><tbody id="jobRows"></tbody></table></div>
+  </section>
+
+  <section class="mj-exp-panel">
+    <div class="mj-exp-toolbar" style="margin-top:0">
+      <h2 style="font-size:18px;margin:0">面经审核与上下架</h2>
+      <div class="mj-exp-actions">
+        <select id="statusFilter" class="mj-exp-btn" style="width:auto"><option value="">全部状态</option><option value="2">待审核</option><option value="1">已上线</option><option value="0">草稿 / 已下架</option></select>
+        <button type="button" id="refreshExperiences" class="mj-exp-btn">刷新</button>
+      </div>
+    </div>
+    <div class="mj-exp-summary" id="adminSummary" style="margin:8px 0">正在加载…</div>
+    <div style="overflow-x:auto"><table class="mj-exp-table"><thead><tr><th>ID</th><th>标题 / 作者</th><th>公司 / 岗位</th><th>状态 / 版本</th><th>操作</th></tr></thead><tbody id="experienceRows"></tbody></table></div>
+    <div class="mj-exp-load"><button type="button" id="prevPage" class="mj-exp-btn">上一页</button> <button type="button" id="nextPage" class="mj-exp-btn">下一页</button></div>
+  </section>
+  <div th:replace="components/layout/footer :: footer"></div>
+</main>
+<div id="previewMask" style="display:none;position:fixed;inset:0;z-index:2000;background:rgba(15,23,42,.55);padding:30px">
+  <div style="max-width:900px;max-height:90vh;overflow:auto;margin:0 auto;background:#fff;border-radius:12px;padding:22px">
+    <div class="mj-exp-toolbar" style="margin-top:0"><h2 id="previewTitle" style="font-size:19px;margin:0">面经预览</h2><button type="button" id="closePreview" class="mj-exp-btn">关闭</button></div>
+    <div id="previewMeta" class="mj-exp-detail-grid"></div>
+    <pre id="previewContent" class="mj-exp-preview"></pre>
+  </div>
+</div>
+<script src="/js/biz/experience.js"></script>
+<script>
+  ;(function ($, UI) {
+    "use strict";
+    var page = 1, pageTotal = 1;
+    var companies = [], jobs = [];
+
+    function resetCompanyForm() {
+      $("#companyFormId").val(""); $("#companyName").val(""); $("#companyEnabled").prop("checked", true);
+    }
+    function resetJobForm() {
+      $("#jobFormId").val(""); $("#jobName").val(""); $("#jobEnabled").prop("checked", true);
+      if ($("#jobCategory option").length) $("#jobCategory").prop("selectedIndex", 0);
+    }
+    function renderCompanies() {
+      var body = $("#companyRows").empty();
+      if (!companies.length) { UI.appendText(body[0], "tr", "", "").innerHTML = "<td colspan='4' class='mj-exp-empty'>暂无公司</td>"; return; }
+      companies.forEach(function (company) {
+        var row = UI.appendText(body[0], "tr", "", "");
+        UI.appendText(row, "td", "", company.id);
+        UI.appendText(row, "td", "", company.name);
+        UI.appendText(row, "td", "", company.enabled ? "启用" : "已停用");
+        var cell = UI.appendText(row, "td", "", "");
+        var button = UI.appendText(cell, "button", "mj-exp-btn", "编辑 / 启停");
+        button.type = "button";
+        button.onclick = function () {
+          $("#companyFormId").val(company.id); $("#companyName").val(company.name);
+          $("#companyEnabled").prop("checked", company.enabled);
+          $("#companyForm").get(0).scrollIntoView({ behavior: "smooth", block: "center" });
+        };
+      });
+    }
+    function renderJobs() {
+      var body = $("#jobRows").empty();
+      if (!jobs.length) { UI.appendText(body[0], "tr", "", "").innerHTML = "<td colspan='5' class='mj-exp-empty'>暂无岗位</td>"; return; }
+      jobs.forEach(function (job) {
+        var row = UI.appendText(body[0], "tr", "", "");
+        UI.appendText(row, "td", "", job.id);
+        UI.appendText(row, "td", "", job.name);
+        UI.appendText(row, "td", "", job.categoryLabel || job.categoryCode);
+        UI.appendText(row, "td", "", job.enabled ? "启用" : "已停用");
+        var cell = UI.appendText(row, "td", "", "");
+        var button = UI.appendText(cell, "button", "mj-exp-btn", "编辑 / 启停");
+        button.type = "button";
+        button.onclick = function () {
+          $("#jobFormId").val(job.id); $("#jobName").val(job.name);
+          $("#jobCategory").val(job.categoryCode); $("#jobEnabled").prop("checked", job.enabled);
+          $("#jobForm").get(0).scrollIntoView({ behavior: "smooth", block: "center" });
+        };
+      });
+    }
+    function loadCompanies() {
+      UI.get("/api/admin/experience/company/list").done(function (rows) { companies = rows || []; renderCompanies(); });
+    }
+    function loadJobs() {
+      UI.get("/api/admin/experience/job/list").done(function (rows) { jobs = rows || []; renderJobs(); });
+    }
+    function stateLabel(item) {
+      if (item.status === 1) return "已上线";
+      if (item.status === 2) return "待审核";
+      if (item.reviewRequired) return "已下架 · 强制审核";
+      return "草稿";
+    }
+    function experienceAction(item, action, text, danger) {
+      if (!window.confirm("确认对《" + item.title + "》执行“" + text + "”吗？当前版本 v" + item.version)) return;
+      UI.post("/api/admin/experience/review", {
+        articleId: item.articleId, expectedVersion: item.version, action: action
+      }).done(function () { toastr.success("操作成功"); loadExperiences(); });
+    }
+    function preview(item) {
+      UI.get("/api/admin/article/detail", { articleId: item.articleId }).done(function (article) {
+        $("#previewTitle").text(article.title || item.title);
+        var meta = $("#previewMeta").empty();
+        var exp = article.experience && article.experience.meta || {};
+        var lines = ["作者：" + (item.authorName || article.author), "公司 / 岗位：" + (exp.companyName || "未填写") + " / " + (exp.jobPositionName || "未填写"),
+          "招聘类型 / 批次：" + (exp.recruitTypeLabel || "未填写") + " / " + (exp.batchYear || "未填写") + " " + (exp.seasonLabel || ""),
+          "结果 / 难度：" + (exp.overallResultLabel || "未填写") + " / " + (exp.difficulty || "未填写"), "状态：" + stateLabel(item) + "，版本 v" + item.version];
+        lines.forEach(function (line) { UI.appendText(meta, "div", "", line); });
+        var rounds = article.experience && article.experience.rounds || [];
+        $("#previewContent").text((article.content || "") + (rounds.length ? "\n\n—— 轮次 ——\n" + rounds.map(function (r) { return r.roundLabel + (r.roundResultLabel ? "：" + r.roundResultLabel : ""); }).join("\n") : ""));
+        $("#previewMask").show();
+      });
+    }
+    function renderExperiences(items) {
+      var body = $("#experienceRows").empty();
+      if (!items.length) { UI.appendText(body[0], "tr", "", "").innerHTML = "<td colspan='5' class='mj-exp-empty'>暂无面经</td>"; return; }
+      items.forEach(function (item) {
+        var row = UI.appendText(body[0], "tr", "", "");
+        UI.appendText(row, "td", "", item.articleId);
+        var titleCell = UI.appendText(row, "td", "", "");
+        UI.appendText(titleCell, "div", "", item.title);
+        UI.appendText(titleCell, "div", "mj-exp-help", "作者 " + (item.authorName || item.authorId));
+        UI.appendText(row, "td", "", (item.companyName || "—") + " / " + (item.jobPositionName || "—"));
+        var statusCell = UI.appendText(row, "td", "", "");
+        UI.appendText(statusCell, "div", "", stateLabel(item));
+        UI.appendText(statusCell, "div", "mj-exp-help", "v" + item.version);
+        var actions = UI.appendText(row, "td", "", "");
+        var group = UI.appendText(actions, "div", "mj-exp-actions", "");
+        function button(label, handler, extra) {
+          var b = UI.appendText(group, "button", "mj-exp-btn" + (extra ? " " + extra : ""), label);
+          b.type = "button"; b.style.minHeight = "30px"; b.style.padding = "4px 9px"; b.onclick = handler; return b;
+        }
+        button("预览", function () { preview(item); });
+        if (item.status !== 1) button("通过上线", function () { experienceAction(item, "approve", "通过上线"); }, "mj-exp-btn-primary");
+        if (item.status === 1) button("下架", function () { experienceAction(item, "offline", "下架"); });
+        if (item.status === 0) button("退回审核", function () { experienceAction(item, "review", "退回审核"); });
+        button("删除", function () {
+          if (!window.confirm("确认删除《" + item.title + "》吗？")) return;
+          UI.post("/api/admin/experience/delete", { articleId: item.articleId, expectedVersion: item.version })
+            .done(function () { toastr.success("已删除"); loadExperiences(); });
+        }, "mj-exp-btn-danger");
+      });
+    }
+    function loadExperiences() {
+      var params = { page: page, size: 20 };
+      if ($("#statusFilter").val() !== "") params.status = $("#statusFilter").val();
+      UI.get("/api/admin/experience/list", params).done(function (result) {
+        page = Number(result.pageNum || 1); pageTotal = Number(result.pageTotal || 0);
+        $("#adminSummary").text("共 " + result.total + " 条，当前第 " + page + " / " + Math.max(1, pageTotal) + " 页");
+        renderExperiences(result.list || []);
+        $("#prevPage").prop("disabled", page <= 1);
+        $("#nextPage").prop("disabled", page >= pageTotal);
+      });
+    }
+
+    $(function () {
+      UI.get("/article/experience/api/options").done(function (options) {
+        UI.fillSelect("jobCategory", options.jobCategories || [], null);
+      });
+      $("#saveCompany").on("click", function () {
+        var id = $("#companyFormId").val();
+        UI.post("/api/admin/experience/company/save", {
+          id: id ? Number(id) : null, name: $.trim($("#companyName").val()), enabled: $("#companyEnabled").prop("checked")
+        }).done(function () { toastr.success("公司已保存"); resetCompanyForm(); loadCompanies(); });
+      });
+      $("#cancelCompany").on("click", resetCompanyForm);
+      $("#saveJob").on("click", function () {
+        var id = $("#jobFormId").val();
+        UI.post("/api/admin/experience/job/save", {
+          id: id ? Number(id) : null, name: $.trim($("#jobName").val()), categoryCode: $("#jobCategory").val(), enabled: $("#jobEnabled").prop("checked")
+        }).done(function () { toastr.success("岗位已保存"); resetJobForm(); loadJobs(); });
+      });
+      $("#cancelJob").on("click", resetJobForm);
+      $("#statusFilter").on("change", function () { page = 1; loadExperiences(); });
+      $("#refreshExperiences").on("click", function () { page = 1; loadExperiences(); });
+      $("#prevPage").on("click", function () { if (page > 1) { page -= 1; loadExperiences(); } });
+      $("#nextPage").on("click", function () { if (page < pageTotal) { page += 1; loadExperiences(); } });
+      $("#closePreview, #previewMask").on("click", function (event) {
+        if (event.target === this) $("#previewMask").hide();
+      });
+      loadCompanies(); loadJobs(); loadExperiences();
+    });
+  })(jQuery, window.ExperienceUI);
+</script>
+</body>
+</html>

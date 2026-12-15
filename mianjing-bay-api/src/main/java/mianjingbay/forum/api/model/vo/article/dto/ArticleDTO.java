@@ -7,6 +7,7 @@ import mianjingbay.forum.api.model.enums.pay.ThirdPayWayEnum;
 import mianjingbay.forum.api.model.util.cdn.CdnUtil;
 import mianjingbay.forum.api.model.vo.user.dto.ArticleFootCountDTO;
 import mianjingbay.forum.api.model.vo.user.dto.SimpleUserInfoDTO;
+import mianjingbay.forum.api.model.vo.experience.ExperienceDetailDTO;
 import mianjingbay.forum.api.model.util.cdn.CdnImgSerializer;
 import lombok.Data;
 
@@ -188,6 +189,11 @@ public class ArticleDTO implements Serializable {
      * @see ThirdPayWayEnum#wxPay()
      */
     private String payWay;
+
+    /**
+     * 结构化面经详情；普通文章该字段为空。
+     */
+    private ExperienceDetailDTO experience;
 
     public ArticleDTO setAuthorAvatar(String authorAvatar) {
         this.authorAvatar = CdnUtil.autoTransCdn(authorAvatar);

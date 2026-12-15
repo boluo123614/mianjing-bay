@@ -1,6 +1,6 @@
 # 面经湾（Mianjing Bay）
 
-面经湾以开源社区项目技术派（PaiCoding）为基础，计划逐步改造为校招与实习面经社区。当前保留上游社区的文章、用户、评论、搜索和通知能力，新的结构化面经、公司岗位筛选与订阅功能尚未交付。
+面经湾以开源社区项目技术派（PaiCoding）为基础，逐步改造为校招与实习面经社区。当前在保留上游文章、用户、评论、搜索和通知能力的基础上，已交付阶段 3：结构化面经发布、多轮面试记录、公司岗位维护和 MySQL 多维筛选。全文检索、订阅通知和缓存优化仍属于后续阶段。
 
 ## 来源与二次开发
 
@@ -34,9 +34,18 @@
 - 已有视频的播放沿用 PAICODING_VOD_ENABLED 和原服务凭据。新上传和刷新上传凭证还要求 MIANJING_BAY_VOD_UPLOAD_ENABLED=true。仅配置播放不会显示上传面板。切换入口后重启所有实例。
 - 回退时优先关闭可选开关并重启。回退到未提供开关的旧程序前，应先在网关限制非核心入口，避免恢复旧聊天及上传行为。不会删除既有视频、绑定信息、聊天记录或历史订单。
 
+## 结构化面经（阶段 3）
+
+- 一篇面经对应一次应聘经历，正文继续存 `article` / `article_detail`，并关联一篇唯一的 `experience_meta` 和多条 `experience_round`。普通文章不需要迁移成面经。
+- 入口：面经库 `/article/experience`、写面经 `/article/experience/edit`、我的面经 `/article/experience/mine`；管理员和运营在 `/admin-view/experience` 维护公司岗位并审核、上下架或删除面经。
+- 普通作者提交后进入待审核；管理员、运营和现有文章发布白名单作者可直接上线。重新送审期间暂停公开，后台下架后的文章需作者修改并重新送审，首次上线时间不因编辑和重发改变。
+- 首版新面经使用普通公开阅读规则，不挂载专栏，不开放新的付费或会员设置。历史普通文章、专栏、会员、已购内容和旧 URL 保持原有规则。现有评论、划线、收藏和阅读权限继续以文章 ID 工作。
+- 所有面经修改、审核与删除都携带期望版本，过期请求返回业务冲突，不静默覆盖。公司或岗位停用后不能新选择，既有面经仍可阅读追溯。
+- 公开筛选在 MySQL 中完成，按首次上线时间和文章 ID 游标翻页；不依赖 Elasticsearch、RabbitMQ 或两级缓存。详细规则、接口和边界见 [结构化面经](docs/experience.md)，实际查询对照见 [阶段 3 查询优化记录](docs/stage3-performance.md)。
+
 ## 核心回归
 
-本地与 GitHub Actions 使用同一份 [核心测试清单](scripts/core-tests.txt)。在已选择 Java 8 的 PowerShell 中执行以下命令。Maven 的 test 阶段包含全模块编译。脚本检查选定测试类的 Surefire 报告，不接受缺失或跳过的测试。
+本地与 GitHub Actions 使用同一份 [核心测试清单](scripts/core-tests.txt)。在已选择 Java 8 的 PowerShell 中执行以下命令。Maven 的 test 阶段包含全模块编译。脚本检查选定测试类的 Surefire 报告，不接受缺失或跳过的测试。阶段 3 新增面经规则、游标、写入版本与读取分页单元测试，已加入同一清单。
 
 ```powershell
 $tests = (Get-Content scripts/core-tests.txt) -join ','
@@ -45,4 +54,16 @@ if ($LASTEXITCODE -ne 0) { throw 'Maven failed' }
 python scripts/check-core-reports.py
 ```
 
-独立 MySQL、Redis 和双实例 HTTP 回归另行执行，见 [隔离回归步骤](docs/content-access.md#隔离回归)。CI 仅运行不需要外部服务的核心测试。
+独立 MySQL、Redis 和双实例 HTTP 回归另行执行，见 [隔离回归步骤](docs/content-access.md#隔离回归)。阶段 3 的真实数据库业务验收和性能对照使用独立临时环境：
+
+```powershell
+$env:MYSQL_BIN = 'E:\java\mysql-9.6.0-winx64\bin'
+$env:REDIS_SERVER = 'E:\java\redis\Redis-x64-3.2.100\redis-server.exe'
+$env:JAVA_HOME = 'E:\java\temurin-8\jdk8u512-b09'
+python -X utf8 scripts/verify-content.py
+python -X utf8 scripts/verify-content.py --upgrade
+python -X utf8 scripts/verify-experience.py
+python -X utf8 scripts/verify-experience.py --benchmark
+```
+
+这些脚本只创建临时空库和回环端口，不读取现有数据库地址或生产凭据。CI 仅运行不需要外部服务的核心测试；真实数据库集成与索引对照需在隔离环境另行执行。

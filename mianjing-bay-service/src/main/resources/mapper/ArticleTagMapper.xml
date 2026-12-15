@@ -9,4 +9,17 @@
         where a.article_id = #{articleId}
           and a.deleted = 0
     </select>
+
+    <select id="listArticleTagDetailsByArticleIds"
+            resultType="mianjingbay.forum.api.model.vo.article.dto.TagDTO">
+        select a.article_id as articleId, a.tag_id as tagId, t.tag_name as tag
+        from article_tag as a
+                 left join tag as t on a.tag_id = t.id
+        where a.deleted = 0
+          and a.article_id in
+        <foreach collection="articleIds" item="articleId" open="(" separator="," close=")">
+            #{articleId}
+        </foreach>
+        order by a.article_id, a.id
+    </select>
 </mapper>

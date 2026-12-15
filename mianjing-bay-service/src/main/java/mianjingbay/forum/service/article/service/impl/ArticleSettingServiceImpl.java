@@ -27,6 +27,7 @@ import mianjingbay.forum.service.article.service.ColumnSettingService;
 import mianjingbay.forum.service.article.service.ContentSlugService;
 import mianjingbay.forum.service.article.service.search.ArticleSearchResult;
 import mianjingbay.forum.service.article.service.search.ArticleSearchService;
+import mianjingbay.forum.service.experience.repository.mapper.ExperienceMetaMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -66,12 +67,19 @@ public class ArticleSettingServiceImpl implements ArticleSettingService {
     private ContentSlugService contentSlugService;
 
     @Autowired
+    private ExperienceMetaMapper experienceMetaMapper;
+
+    @Autowired
     private ArticleSearchService articleSearchService;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
     @CacheEvict(key = "'sideBar_' + #req.articleId", cacheManager = "caffeineCacheManager", cacheNames = "article")
     public void updateArticle(ArticlePostReq req) {
+        if (req != null && req.getArticleId() != null
+                && experienceMetaMapper.selectById(req.getArticleId()) != null) {
+            throw ExceptionUtil.of(StatusEnum.ILLEGAL_ARGUMENTS_MIXED, "结构化面经请使用带版本号的面经审核入口");
+        }
         if (req.getStatus() == null || req.getStatus() != PushStatusEnum.OFFLINE.getCode()
                 && req.getStatus() != PushStatusEnum.ONLINE.getCode()
                 && req.getStatus() != PushStatusEnum.REVIEW.getCode()) {
@@ -115,6 +123,9 @@ public class ArticleSettingServiceImpl implements ArticleSettingService {
     public String updateArticleUrlSlug(ArticleUrlSlugReq req) {
         if (req == null || NumUtil.nullOrZero(req.getArticleId())) {
             throw ExceptionUtil.of(StatusEnum.ILLEGAL_ARGUMENTS_MIXED, "文章ID不能为空!");
+        }
+        if (experienceMetaMapper.selectById(req.getArticleId()) != null) {
+            throw ExceptionUtil.of(StatusEnum.ILLEGAL_ARGUMENTS_MIXED, "结构化面经地址请使用面经入口维护");
         }
         if (StringUtils.isBlank(req.getUrlSlug())) {
             throw ExceptionUtil.of(StatusEnum.ILLEGAL_ARGUMENTS_MIXED, "文章 Slug 不能为空");
@@ -295,6 +306,9 @@ public class ArticleSettingServiceImpl implements ArticleSettingService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void deleteArticle(Long articleId) {
+        if (articleId != null && experienceMetaMapper.selectById(articleId) != null) {
+            throw ExceptionUtil.of(StatusEnum.ILLEGAL_ARGUMENTS_MIXED, "结构化面经请在面经管理入口删除");
+        }
         ArticleDO dto = articleDao.getByIdForUpdate(articleId);
         if (dto != null && dto.getDeleted() != YesOrNoEnum.YES.getCode()) {
             List<ColumnArticleDO> relations = columnArticleDao.listByArticleId(articleId);
@@ -317,6 +331,9 @@ public class ArticleSettingServiceImpl implements ArticleSettingService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void operateArticle(Long articleId, OperateArticleEnum operate) {
+        if (articleId != null && experienceMetaMapper.selectById(articleId) != null) {
+            throw ExceptionUtil.of(StatusEnum.ILLEGAL_ARGUMENTS_MIXED, "结构化面经请使用带版本号的面经管理入口");
+        }
         ArticleDO articleDO = articleDao.getByIdForUpdate(articleId);
         if (articleDO == null) {
             throw ExceptionUtil.of(StatusEnum.ARTICLE_NOT_EXISTS, articleId);

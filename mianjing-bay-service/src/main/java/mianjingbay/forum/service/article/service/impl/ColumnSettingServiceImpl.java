@@ -42,6 +42,7 @@ import mianjingbay.forum.service.article.service.ColumnSettingService;
 import mianjingbay.forum.service.article.service.ContentSlugService;
 import mianjingbay.forum.service.article.service.SlugGeneratorService;
 import mianjingbay.forum.service.chatai.service.impl.zhipu.ZhipuIntegration;
+import mianjingbay.forum.service.experience.repository.mapper.ExperienceMetaMapper;
 import mianjingbay.forum.service.user.service.UserService;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.http.util.Asserts;
@@ -82,6 +83,9 @@ public class ColumnSettingServiceImpl implements ColumnSettingService {
 
     @Autowired
     private ArticleDao articleDao;
+
+    @Autowired
+    private ExperienceMetaMapper experienceMetaMapper;
 
     @Autowired
     private ColumnStructMapper columnStructMapper;
@@ -409,7 +413,8 @@ public class ColumnSettingServiceImpl implements ColumnSettingService {
         // 批量发布不能绕过管理下架或来源未知的历史离线稿。按主键顺序锁定并重读。
         articleIds.stream().distinct().sorted().forEach(id -> {
             ArticleDO article = articleDao.getByIdForUpdate(id);
-            if (article == null || article.getDeleted() != 0 || ArticleLifecycle.requiresReview(article)
+            if (article == null || article.getDeleted() != 0 || experienceMetaMapper.selectById(id) != null
+                    || ArticleLifecycle.requiresReview(article)
                     || article.getStatus() != PushStatusEnum.OFFLINE.getCode()) {
                 return;
             }
@@ -565,6 +570,9 @@ public class ColumnSettingServiceImpl implements ColumnSettingService {
      */
     @Transactional(rollbackFor = Exception.class)
     public void saveColumnArticle(Long articleId, Long columnId) {
+        if (articleId != null && experienceMetaMapper.selectById(articleId) != null) {
+            throw ExceptionUtil.of(StatusEnum.ILLEGAL_ARGUMENTS_MIXED, "结构化面经首版不挂载专栏");
+        }
         if (columnArticleDao.selectColumnArticle(columnId, articleId) != null) {
             return;
         }
@@ -601,6 +609,9 @@ public class ColumnSettingServiceImpl implements ColumnSettingService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void saveColumnArticle(ColumnArticleReq req) {
+        if (req != null && req.getArticleId() != null && experienceMetaMapper.selectById(req.getArticleId()) != null) {
+            throw ExceptionUtil.of(StatusEnum.ILLEGAL_ARGUMENTS_MIXED, "结构化面经首版不挂载专栏");
+        }
         // 转换参数
         ColumnArticleDO columnArticleDO = ColumnArticleStructMapper.INSTANCE.reqToDO(req);
         columnArticleDO.setSection(req.getSort());

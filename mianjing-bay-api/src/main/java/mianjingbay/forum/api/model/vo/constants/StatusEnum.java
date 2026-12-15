@@ -32,6 +32,9 @@ public enum StatusEnum {
     ILLEGAL_ARGUMENTS(100_400_001, "参数异常"),
     ILLEGAL_ARGUMENTS_MIXED(100_400_002, "参数异常:%s"),
     SENSITIVE_CONTENT(100_400_003, "%s"),
+    EXPERIENCE_VERSION_CONFLICT(100_409_001, "面经已被其他操作更新，请刷新后重试"),
+    EXPERIENCE_NOT_FOUND(200_404_010, "面经不存在:%s"),
+    EXPERIENCE_INVALID_STATE(200_409_002, "当前面经状态不允许该操作:%s"),
 
     // 全局权限相关
     FORBID_ERROR(100_403_001, "无权限"),

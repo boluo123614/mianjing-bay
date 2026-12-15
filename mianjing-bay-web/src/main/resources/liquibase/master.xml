@@ -12,4 +12,5 @@
     <include file="liquibase/changelog/004_content_slug_claim.xml" relativeToChangelogFile="false"/>
 
     <include file="liquibase/changelog/005_article_lifecycle.xml" relativeToChangelogFile="false"/>
+    <include file="liquibase/changelog/006_experience_domain.xml" relativeToChangelogFile="false"/>
 </databaseChangeLog>
