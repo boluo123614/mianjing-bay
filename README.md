@@ -26,6 +26,10 @@
 
 本副本裁剪过旧的种子数据，只用于独立空库初始化；不得直接与原项目已经迁移的数据库共用。公开源码仓库与对外部署、发布可执行包属于不同交付，后者需单独验证运行及第三方许可。
 
+## 成果与面试材料
+
+阶段 6 将已实现内容和真实验证整理为 [成果与面试材料索引](docs/stage6/README.md)：包含[架构与流程](docs/stage6/architecture.md)、[业务演示脚本](docs/stage6/demo-script.md)、[完成清单与测试证据](docs/stage6/evidence.md)、[个人贡献与简历表述](docs/stage6/resume-and-contribution.md) 和 [面试追问指南](docs/stage6/interview-guide.md)。只陈述实际验证过的能力与数据，明确 AI 协作、上游来源和生产未验证项。
+
 ## 内容访问与可选入口
 
 - [文章审核、阅读规则与隔离库回归](docs/content-access.md) 说明了普通投稿、重新送审、专栏试看和历史已购内容的处理方式。
