@@ -60,6 +60,7 @@
 - RabbitMQ 使用独立交换机/队列、发布确认与 mandatory 退回、TTL 重试队列和死信队列。同一文章与接收人由 `experience_notify_delivery` 唯一约束幂等；单个接收人失败只回滚该接收人的通知，重放补齐缺失项。
 - 实现和真实 RabbitMQ 验收见 [公司与岗位订阅通知](docs/experience-subscriptions.md)。
 - 阶段 4.3 按需优化的复测结果与“不引入缓存”的决定见 [阶段 4.3 基线与缓存决策](docs/stage43-hotspot-review.md)。
+- 可执行 JAR、环境注入、备份恢复、故障行为与回退边界见 [面经湾运行与交付手册](docs/deployment.md)。
 
 ## 核心回归
 
@@ -84,6 +85,7 @@ python -X utf8 scripts/verify-experience.py
 python -X utf8 scripts/verify-experience.py --benchmark
 python -X utf8 scripts/verify-experience-search.py
 python -X utf8 scripts/verify-experience-subscriptions.py
+python -X utf8 scripts/verify-deployment.py
 ```
 
 这些脚本只创建临时空库和回环端口，不读取现有数据库地址或生产凭据。CI 仅运行不需要外部服务的核心测试；真实数据库集成与索引对照需在隔离环境另行执行。
