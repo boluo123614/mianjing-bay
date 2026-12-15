@@ -18,6 +18,7 @@ import mianjingbay.forum.service.experience.service.ExperienceReadService;
 import mianjingbay.forum.service.experience.service.ExperienceWriteService;
 import mianjingbay.forum.service.experience.service.JobPositionService;
 import mianjingbay.forum.service.experience.search.ExperienceSearchIndexService;
+import mianjingbay.forum.service.experience.notify.ExperienceNotificationRabbitService;
 import io.swagger.annotations.Api;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -39,16 +40,19 @@ public class ExperienceAdminRestController {
     private final ExperienceReadService experienceReadService;
     private final ExperienceWriteService experienceWriteService;
     private final ExperienceSearchIndexService searchIndexService;
+    private final ExperienceNotificationRabbitService notificationRabbitService;
 
     public ExperienceAdminRestController(CompanyService companyService, JobPositionService jobPositionService,
                                          ExperienceReadService experienceReadService,
                                          ExperienceWriteService experienceWriteService,
-                                         ExperienceSearchIndexService searchIndexService) {
+                                         ExperienceSearchIndexService searchIndexService,
+                                         ExperienceNotificationRabbitService notificationRabbitService) {
         this.companyService = companyService;
         this.jobPositionService = jobPositionService;
         this.experienceReadService = experienceReadService;
         this.experienceWriteService = experienceWriteService;
         this.searchIndexService = searchIndexService;
+        this.notificationRabbitService = notificationRabbitService;
     }
 
     @GetMapping(path = "company/list")
@@ -113,5 +117,20 @@ public class ExperienceAdminRestController {
     @PostMapping(path = "search/retry")
     public ResVo<Map<String, Object>> retrySearch(@RequestParam(required = false) Long id) throws Exception {
         return ResVo.ok(searchIndexService.retryFailed(id));
+    }
+
+    @GetMapping(path = "notify/status")
+    public ResVo<Map<String, Object>> notifyStatus() {
+        return ResVo.ok(notificationRabbitService.status());
+    }
+
+    @PostMapping(path = "notify/retry")
+    public ResVo<Map<String, Object>> retryNotifications() {
+        return ResVo.ok(notificationRabbitService.retryDeadPublishes());
+    }
+
+    @PostMapping(path = "notify/replay-dead")
+    public ResVo<Integer> replayDeadNotifications() throws Exception {
+        return ResVo.ok(notificationRabbitService.replayDeadLetters());
     }
 }

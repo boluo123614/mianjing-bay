@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+    http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-3.5.xsd">
+    <changeSet id="20261215_experience_subscription" author="DeepSeek">
+        <sql dbms="mysql">
+            CREATE TABLE `experience_subscription` (
+                `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+                `user_id` BIGINT UNSIGNED NOT NULL,
+                `target_type` VARCHAR(16) CHARACTER SET ascii NOT NULL,
+                `target_id` BIGINT UNSIGNED NOT NULL,
+                `active` TINYINT NOT NULL DEFAULT 1,
+                `subscribed_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+                `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+                `updated_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+                PRIMARY KEY (`id`),
+                UNIQUE KEY `uk_experience_subscription_user_target` (`user_id`,`target_type`,`target_id`),
+                KEY `idx_experience_subscription_target` (`target_type`,`target_id`,`active`,`subscribed_at`,`user_id`),
+                CONSTRAINT `fk_experience_subscription_user` FOREIGN KEY (`user_id`) REFERENCES `user` (`id`) ON DELETE RESTRICT,
+                CONSTRAINT `chk_experience_subscription_target` CHECK (`target_type` IN ('company','job_position')),
+                CONSTRAINT `chk_experience_subscription_active` CHECK (`active` IN (0,1))
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='公司/岗位订阅，重订会刷新生效时间';
+
+            CREATE TABLE `experience_publish_event` (
+                `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+                `article_id` BIGINT UNSIGNED NOT NULL,
+                `company_id` BIGINT UNSIGNED NOT NULL,
+                `job_position_id` BIGINT UNSIGNED NOT NULL,
+                `author_id` BIGINT UNSIGNED NOT NULL,
+                `published_at` DATETIME(3) NOT NULL,
+                `publish_state` VARCHAR(16) CHARACTER SET ascii NOT NULL DEFAULT 'PENDING',
+                `attempt_count` INT UNSIGNED NOT NULL DEFAULT 0,
+                `next_attempt_at` DATETIME(3) NULL DEFAULT CURRENT_TIMESTAMP(3),
+                `locked_until` DATETIME(3) NULL,
+                `last_error` VARCHAR(500) NULL,
+                `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+                `updated_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+                PRIMARY KEY (`id`),
+                UNIQUE KEY `uk_experience_publish_event_article` (`article_id`),
+                KEY `idx_experience_publish_event_pending` (`publish_state`,`next_attempt_at`,`id`),
+                CONSTRAINT `fk_experience_publish_event_article` FOREIGN KEY (`article_id`) REFERENCES `article` (`id`) ON DELETE RESTRICT
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='首次上线订阅事件 Outbox，一篇文章唯一一条，不存正文';
+
+            CREATE TABLE `experience_notify_delivery` (
+                `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+                `event_id` BIGINT UNSIGNED NOT NULL,
+                `article_id` BIGINT UNSIGNED NOT NULL,
+                `user_id` BIGINT UNSIGNED NOT NULL,
+                `notify_msg_id` BIGINT UNSIGNED NULL,
+                `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+                PRIMARY KEY (`id`),
+                UNIQUE KEY `uk_experience_notify_delivery_article_user` (`article_id`,`user_id`),
+                KEY `idx_experience_notify_delivery_event` (`event_id`,`user_id`),
+                CONSTRAINT `fk_experience_notify_delivery_event` FOREIGN KEY (`event_id`) REFERENCES `experience_publish_event` (`id`) ON DELETE RESTRICT
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='首次上线订阅投递幂等记录，按文章和接收人唯一';
+        </sql>
+        <rollback>
+            <dropTable tableName="experience_notify_delivery"/>
+            <dropTable tableName="experience_publish_event"/>
+            <dropTable tableName="experience_subscription"/>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

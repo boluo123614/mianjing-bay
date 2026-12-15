@@ -38,6 +38,12 @@ public class ExperienceViewController {
     }
 
     @Permission(role = UserRole.LOGIN)
+    @GetMapping(path = "/subscriptions")
+    public String subscriptions() {
+        return "views/experience/subscriptions";
+    }
+
+    @Permission(role = UserRole.LOGIN)
     @GetMapping(path = "/mine")
     public String mine() {
         return "views/experience/mine";

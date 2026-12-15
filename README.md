@@ -1,6 +1,6 @@
 # 面经湾（Mianjing Bay）
 
-面经湾以开源社区项目技术派（PaiCoding）为基础，逐步改造为校招与实习面经社区。当前在保留上游文章、用户、评论、搜索和通知能力的基础上，已交付阶段 3 的结构化面经发布、多轮面试记录、公司岗位维护和 MySQL 多维筛选，以及阶段 4.1 的面经专用 Elasticsearch 全文检索与同步。订阅通知和缓存优化仍属于后续阶段。
+面经湾以开源社区项目技术派（PaiCoding）为基础，逐步改造为校招与实习面经社区。当前已交付阶段 3 的结构化面经与 MySQL 筛选、阶段 4.1 的面经专用 Elasticsearch 全文检索，以及阶段 4.2 的公司/岗位订阅与 RabbitMQ 通知。缓存优化仍属于按需阶段。
 
 ## 来源与二次开发
 
@@ -51,6 +51,15 @@
 - 面经写入事务同时写 `experience_search_outbox`；应用定时消费，有限重试并保留失败。`/admin-view/experience` 可查看状态、手工重试、全量重建并切换读别名，以及回切到保留版本。
 - 实现和真实故障验收见 [面经全文检索与同步](docs/experience-search.md)。真实 ES 验收脚本会使用本机已有 7.17.29 的 `.runtime` 独立副本，不读取 `canal-es-lab` 数据。
 
+## 公司与岗位订阅通知（阶段 4.2）
+
+- 默认关闭。`MIANJING_BAY_EXPERIENCE_NOTIFY_ENABLED=true` 且 `rabbitmq.username/passport` 可用时启用；复用的 `rabbitmq.*` 配置由环境变量 `PAICODING_RABBITMQ_USERNAME/PASSWORD` 注入。关闭时订阅接口仍可保存，但不发布或消费。
+- 登录用户可订阅/取消公司或岗位，界面入口在面经详情和 `/article/experience/subscriptions`。普通用户可取消，重复请求幂等；公司或岗位停用后不能新订阅。
+- 只有面经第一次获准或可信直接上线时，才在文章事务内写唯一的 `experience_publish_event`；不存正文。重新发布、审核重发不再次通知。
+- 通知只发给首次上线时已订阅且消费时仍启用、不是作者的用户；同一用户同时订阅公司和岗位也只收到一条。通知复用现有 `notify_msg` 和 WebSocket，离线在站内通知查询。
+- RabbitMQ 使用独立交换机/队列、发布确认与 mandatory 退回、TTL 重试队列和死信队列。同一文章与接收人由 `experience_notify_delivery` 唯一约束幂等；单个接收人失败只回滚该接收人的通知，重放补齐缺失项。
+- 实现和真实 RabbitMQ 验收见 [公司与岗位订阅通知](docs/experience-subscriptions.md)。
+
 ## 核心回归
 
 本地与 GitHub Actions 使用同一份 [核心测试清单](scripts/core-tests.txt)。在已选择 Java 8 的 PowerShell 中执行以下命令。Maven 的 test 阶段包含全模块编译。脚本检查选定测试类的 Surefire 报告，不接受缺失或跳过的测试。阶段 3 新增面经规则、游标、写入版本与读取分页单元测试，已加入同一清单。
@@ -73,6 +82,7 @@ python -X utf8 scripts/verify-content.py --upgrade
 python -X utf8 scripts/verify-experience.py
 python -X utf8 scripts/verify-experience.py --benchmark
 python -X utf8 scripts/verify-experience-search.py
+python -X utf8 scripts/verify-experience-subscriptions.py
 ```
 
 这些脚本只创建临时空库和回环端口，不读取现有数据库地址或生产凭据。CI 仅运行不需要外部服务的核心测试；真实数据库集成与索引对照需在隔离环境另行执行。

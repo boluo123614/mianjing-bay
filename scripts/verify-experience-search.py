@@ -278,7 +278,7 @@ try:
                                      "--mianjing-bay.experience-search.max-attempts=3"])
     wait_port(appport, app, 100)
     wait_until("application startup", lambda: "Started MianjingBayApplication" in (temp / "application.log").read_text(encoding="utf-8", errors="replace"), 50)
-    record("migrations_55_with_search_tables", sql("SELECT COUNT(*) FROM DATABASECHANGELOG WHERE EXECTYPE='EXECUTED';") == "55"
+    record("migrations_56_with_search_tables", sql("SELECT COUNT(*) FROM DATABASECHANGELOG WHERE EXECTYPE='EXECUTED';") == "56"
            and sql("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name IN "
                    "('experience_search_outbox','experience_search_index_history');") == "2")
 

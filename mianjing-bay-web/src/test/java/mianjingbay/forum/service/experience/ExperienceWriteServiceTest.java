@@ -20,6 +20,7 @@ import mianjingbay.forum.service.experience.repository.mapper.ExperienceRoundMap
 import mianjingbay.forum.service.experience.repository.mapper.JobPositionMapper;
 import mianjingbay.forum.service.experience.service.ExperienceWriteService;
 import mianjingbay.forum.service.experience.service.ExperienceSearchOutboxService;
+import mianjingbay.forum.service.experience.service.ExperiencePublishEventService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -52,6 +53,7 @@ class ExperienceWriteServiceTest {
     private JobPositionMapper jobPositionMapper;
     private ExperienceWriteService service;
     private ExperienceSearchOutboxService outboxService;
+    private ExperiencePublishEventService publishEventService;
 
     @BeforeEach
     void setUp() {
@@ -63,8 +65,9 @@ class ExperienceWriteServiceTest {
         companyMapper = mock(CompanyMapper.class);
         jobPositionMapper = mock(JobPositionMapper.class);
         outboxService = mock(ExperienceSearchOutboxService.class);
+        publishEventService = mock(ExperiencePublishEventService.class);
         service = new ExperienceWriteService(articleDao, articleTagDao, articleWriteService,
-                metaMapper, roundMapper, companyMapper, jobPositionMapper, outboxService);
+                metaMapper, roundMapper, companyMapper, jobPositionMapper, outboxService, publishEventService);
         CompanyDO company = new CompanyDO();
         company.setId(11L);
         company.setEnabled(1);

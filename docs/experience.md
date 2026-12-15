@@ -16,7 +16,7 @@ article 1 ── 0..1 experience_meta 1 ── * experience_round
 - `experience_meta`：`article_id` 既是主键也是指向文章的外键，因此一篇文章最多一行面经元数据；`company_id`、`job_position_id` 可空以支持草稿，其他业务字段也允许草稿缺失。另有招聘类型、批次年份、季节、整体结果、1～5 难度、首次上线时间、业务版本、创建和更新时间。
 - `experience_round`：文章外键、全过程序号 `display_order`、阶段代码 `stage_code`、阶段内序号 `stage_order`、可选本轮结果。唯一约束分别保证全过程序号唯一和阶段内序号唯一，另有筛选索引。
 
-阶段 3 的新增迁移是 `006_experience_domain.xml` 中的单个 changeset；阶段 4.1 追加第 55 个检索 Outbox 迁移后，`master.xml` 合计 55 个 changeset。006 只新增四张领域表，不回填、不修改任何普通文章或历史 changeset。普通文章不插入面经元数据；是否存在 `experience_meta` 就是是否面经的判定依据。
+阶段 3 的新增迁移是 `006_experience_domain.xml` 中的单个 changeset；阶段 4.1、4.2 分别追加检索与订阅迁移后，`master.xml` 合计 56 个 changeset。006 只新增四张领域表，不回填、不修改任何普通文章或历史 changeset。普通文章不插入面经元数据；是否存在 `experience_meta` 就是是否面经的判定依据。
 
 受控代码在 API 枚举中，以稳定字符串代码入库：
 
@@ -136,7 +136,7 @@ python -X utf8 scripts/verify-experience.py
 python -X utf8 scripts/verify-experience.py --benchmark
 ```
 
-`verify-experience.py` 每次新建临时 MySQL 数据目录、临时 Redis、随机回环端口和随机测试凭据；不使用已有数据库。它验证：55 个迁移、草稿缺项/提交完整性、普通作者审核、重复通过幂等、首次上线时间稳定、公司停用语义、版本冲突与两个并发请求只有一个成功、普通/小程序旧入口防护、管理员直接上线、评论收藏、旧详情兼容、55 条同时间游标无重无漏、真实触发器导致最后一轮写入失败时全部表回滚、管理员软删除。核心业务验收为 42 项；加 `--benchmark` 时另有 1 项同结果对照。
+`verify-experience.py` 每次新建临时 MySQL 数据目录、临时 Redis、随机回环端口和随机测试凭据；不使用已有数据库。它验证：56 个迁移、草稿缺项/提交完整性、普通作者审核、重复通过幂等、首次上线时间稳定、公司停用语义、版本冲突与两个并发请求只有一个成功、普通/小程序旧入口防护、管理员直接上线、评论收藏、旧详情兼容、55 条同时间游标无重无漏、真实触发器导致最后一轮写入失败时全部表回滚、管理员软删除。核心业务验收为 42 项；加 `--benchmark` 时另有 1 项同结果对照。
 
 原有阶段 2 回归仍执行：
 

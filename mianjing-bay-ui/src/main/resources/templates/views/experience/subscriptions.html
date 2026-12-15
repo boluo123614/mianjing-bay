@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<div th:replace="components/layout/header :: head(~{::title}, ~{}, ~{})"><title>我的订阅 - 面经湾</title></div>
+<link rel="stylesheet" href="/css/views/experience.css"/>
+<body id="body">
+<div th:replace="components/layout/navbar :: navbar"></div>
+<main class="mj-exp-page">
+  <section class="mj-exp-hero"><div><h1>我的订阅</h1><p>订阅的公司或岗位首次发布新面经时，会在站内通知你；作者本人不会收到自己的更新提醒。</p></div>
+    <div class="mj-exp-actions"><a class="mj-exp-btn" href="/article/experience">浏览面经库</a></div></section>
+  <section class="mj-exp-panel"><div class="mj-exp-summary" id="subTitle">正在加载订阅…</div><div id="subList" class="mj-exp-list" style="margin-top:12px"></div></section>
+  <div th:replace="components/layout/footer :: footer"></div>
+</main>
+<script src="/js/biz/experience.js"></script>
+<script>
+;(function ($, UI) {
+  function load() {
+    UI.get("/article/experience/api/subscriptions").done(function (list) {
+      $("#subTitle").text("当前有效订阅 " + list.length + " 个");
+      var box = $("#subList").empty();
+      if (!list.length) { UI.appendText(box[0], "div", "mj-exp-empty", "还没有订阅，可在面经详情中订阅公司或岗位。"); return; }
+      list.forEach(function (s) {
+        var card = UI.appendText(box[0], "div", "mj-exp-card", "");
+        var head = UI.appendText(card, "h3", "", (s.targetType === "company" ? "公司：" : "岗位：") + s.name);
+        var chips = UI.appendText(card, "div", "mj-exp-chips", "");
+        UI.chip(chips, s.enabled ? "有效" : "目标已停用，不再产生新通知", s.enabled ? "" : "mj-exp-chip-warn");
+        var button = UI.appendText(card, "button", "mj-exp-btn mj-exp-btn-danger", "取消订阅");
+        button.type = "button";
+        button.onclick = function () {
+          UI.post("/article/experience/api/subscriptions/unsubscribe", { targetType: s.targetType, targetId: s.targetId }).done(load);
+        };
+      });
+    });
+  }
+  $(load);
+})(jQuery, window.ExperienceUI);
+</script>
+</body>
+</html>

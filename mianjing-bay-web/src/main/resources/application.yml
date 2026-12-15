@@ -12,6 +12,18 @@ mianjing-bay:
     max-attempts: ${MIANJING_BAY_EXPERIENCE_SEARCH_MAX_ATTEMPTS:5}
     index-prefix: ${MIANJING_BAY_EXPERIENCE_SEARCH_INDEX_PREFIX:mianjing_experience}
     read-alias: ${MIANJING_BAY_EXPERIENCE_SEARCH_READ_ALIAS:mianjing_experience_read}
+  experience-notify:
+    enabled: ${MIANJING_BAY_EXPERIENCE_NOTIFY_ENABLED:false}
+    poll-ms: ${MIANJING_BAY_EXPERIENCE_NOTIFY_POLL_MS:1000}
+    retry-ttl-ms: ${MIANJING_BAY_EXPERIENCE_NOTIFY_RETRY_TTL_MS:1000}
+    max-consumer-retries: ${MIANJING_BAY_EXPERIENCE_NOTIFY_MAX_CONSUMER_RETRIES:3}
+    max-publish-attempts: ${MIANJING_BAY_EXPERIENCE_NOTIFY_MAX_PUBLISH_ATTEMPTS:5}
+    publisher-batch-size: ${MIANJING_BAY_EXPERIENCE_NOTIFY_PUBLISHER_BATCH_SIZE:20}
+    subscriber-batch-size: ${MIANJING_BAY_EXPERIENCE_NOTIFY_SUBSCRIBER_BATCH_SIZE:100}
+    exchange: ${MIANJING_BAY_EXPERIENCE_NOTIFY_EXCHANGE:mianjing.experience.notify}
+    queue: ${MIANJING_BAY_EXPERIENCE_NOTIFY_QUEUE:mianjing.experience.notify.q}
+    retry-queue: ${MIANJING_BAY_EXPERIENCE_NOTIFY_RETRY_QUEUE:mianjing.experience.notify.retry}
+    dead-queue: ${MIANJING_BAY_EXPERIENCE_NOTIFY_DEAD_QUEUE:mianjing.experience.notify.dead}
 
 server:
   port: 8080

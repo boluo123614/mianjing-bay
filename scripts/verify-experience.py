@@ -243,7 +243,7 @@ try:
             break
         time.sleep(.3)
     require(app.poll() is None, "Spring Boot did not finish startup")
-    record("empty_database_55_changesets", sql("SELECT COUNT(*) FROM DATABASECHANGELOG WHERE EXECTYPE='EXECUTED';") == "55")
+    record("empty_database_56_changesets", sql("SELECT COUNT(*) FROM DATABASECHANGELOG WHERE EXECTYPE='EXECUTED';") == "56")
     record("all_four_domain_tables_exist", sql(
         "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() "
         "AND table_name IN ('company','job_position','experience_meta','experience_round');") == "4")

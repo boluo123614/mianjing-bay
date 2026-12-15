@@ -13,6 +13,8 @@ import mianjingbay.forum.api.model.vo.experience.ExperienceMineReq;
 import mianjingbay.forum.api.model.vo.experience.ExperienceOptionsDTO;
 import mianjingbay.forum.api.model.vo.experience.ExperiencePostReq;
 import mianjingbay.forum.api.model.vo.experience.ExperienceSearchReq;
+import mianjingbay.forum.api.model.vo.experience.ExperienceSubscriptionDTO;
+import mianjingbay.forum.api.model.vo.experience.ExperienceSubscriptionReq;
 import mianjingbay.forum.api.model.vo.experience.ExperienceVersionReq;
 import mianjingbay.forum.core.permission.Permission;
 import mianjingbay.forum.core.permission.UserRole;
@@ -20,6 +22,7 @@ import mianjingbay.forum.service.article.repository.entity.ArticleDO;
 import mianjingbay.forum.service.article.service.ArticleReadService;
 import mianjingbay.forum.service.experience.service.ExperienceReadService;
 import mianjingbay.forum.service.experience.service.ExperienceWriteService;
+import mianjingbay.forum.service.experience.service.ExperienceSubscriptionService;
 import mianjingbay.forum.service.experience.search.ExperienceFullTextSearchService;
 import io.swagger.annotations.Api;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -33,6 +36,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
+import java.util.List;
 
 @RestController
 @Api(value = "结构化面经", tags = "结构化面经")
@@ -42,14 +46,17 @@ public class ExperienceRestController {
     private final ExperienceWriteService writeService;
     private final ArticleReadService articleReadService;
     private final ExperienceFullTextSearchService fullTextSearchService;
+    private final ExperienceSubscriptionService subscriptionService;
 
     public ExperienceRestController(ExperienceReadService readService, ExperienceWriteService writeService,
                                     ArticleReadService articleReadService,
-                                    ExperienceFullTextSearchService fullTextSearchService) {
+                                    ExperienceFullTextSearchService fullTextSearchService,
+                                    ExperienceSubscriptionService subscriptionService) {
         this.readService = readService;
         this.writeService = writeService;
         this.articleReadService = articleReadService;
         this.fullTextSearchService = fullTextSearchService;
+        this.subscriptionService = subscriptionService;
     }
 
     @GetMapping(path = "list")
@@ -106,6 +113,26 @@ public class ExperienceRestController {
     public ResVo<String> delete(@RequestBody ExperienceVersionReq req) {
         writeService.deleteByAuthor(req == null ? null : req.getArticleId(),
                 req == null ? null : req.getExpectedVersion(), ReqInfoContext.getReqInfo().getUserId());
+        return ResVo.ok();
+    }
+
+    @Permission(role = UserRole.LOGIN)
+    @GetMapping(path = "subscriptions")
+    public ResVo<List<ExperienceSubscriptionDTO>> mySubscriptions() {
+        return ResVo.ok(subscriptionService.mine(ReqInfoContext.getReqInfo().getUserId()));
+    }
+
+    @Permission(role = UserRole.LOGIN)
+    @PostMapping(path = "subscriptions/subscribe")
+    public ResVo<String> subscribe(@RequestBody ExperienceSubscriptionReq req) {
+        subscriptionService.subscribe(ReqInfoContext.getReqInfo().getUserId(), req);
+        return ResVo.ok();
+    }
+
+    @Permission(role = UserRole.LOGIN)
+    @PostMapping(path = "subscriptions/unsubscribe")
+    public ResVo<String> unsubscribe(@RequestBody ExperienceSubscriptionReq req) {
+        subscriptionService.unsubscribe(ReqInfoContext.getReqInfo().getUserId(), req);
         return ResVo.ok();
     }
 }
