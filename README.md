@@ -1,6 +1,16 @@
 # 面经湾（Mianjing Bay）
 
-面经湾以开源社区项目技术派（PaiCoding）为基础，逐步改造为校招与实习面经社区。当前已交付阶段 3 的结构化面经与 MySQL 筛选、阶段 4.1 的面经专用 Elasticsearch 全文检索，以及阶段 4.2 的公司/岗位订阅与 RabbitMQ 通知。本地缓存统一使用 Guava Cache，面经检索的两级缓存优化仍按需评估。
+面向校招与实习求职者的结构化面经社区：用公司、岗位、面试轮次和结果组织真实应聘经历，让读者能多条件筛选、全文检索并订阅关心的公司或岗位。
+
+**技术栈：** Java 8 · Spring Boot · MyBatis · MySQL · Redis · Elasticsearch · RabbitMQ · Thymeleaf · Liquibase
+
+## 项目亮点
+
+- **结构化面经**：一篇面经对应一次应聘，按公司、岗位、招聘类型、批次、难度、轮次和结果组合筛选，在同一个面经库表单内完成。
+- **MySQL 稳定筛选**：列表按首次上线时间和文章 ID 游标翻页；不依赖 Elasticsearch、RabbitMQ 或缓存也能使用。
+- **Elasticsearch 全文检索**：ES 负责召回与排序，返回前回查 MySQL 的最新可见性和业务版本；索引写操作经 Outbox 同步，支持失败重试、隐藏墓碑、版本化重建和别名回切。
+- **订阅与实时通知**：公司、岗位均可订阅；发布事件驱动 RabbitMQ 分发，接收人级幂等去重，站内信持久化并通过 WebSocket 实时提醒。
+- **工程质量**：Liquibase 管理 58 个迁移变更集；Java 8 核心回归 206 项，隔离环境 7 个套件 249 项验收通过，并保留索引对照与缓存决策记录。详细数据见[验收与源码路线](docs/stage6/final-review.md)。
 
 ## 来源与二次开发
 
@@ -100,9 +110,9 @@ python scripts/check-core-reports.py
 独立 MySQL、Redis 和双实例 HTTP 回归另行执行，见 [隔离回归步骤](docs/content-access.md#隔离回归)。阶段 3 的真实数据库业务验收和性能对照使用独立临时环境：
 
 ```powershell
-$env:MYSQL_BIN = 'E:\java\mysql-9.6.0-winx64\bin'
-$env:REDIS_SERVER = 'E:\java\redis\Redis-x64-3.2.100\redis-server.exe'
-$env:JAVA_HOME = 'E:\java\temurin-8\jdk8u512-b09'
+$env:MYSQL_BIN = '<MySQL 的 bin 目录>'
+$env:REDIS_SERVER = '<redis-server.exe 的完整路径>'
+$env:JAVA_HOME = '<JDK 8 的安装目录>'
 python -X utf8 scripts/verify-content.py
 python -X utf8 scripts/verify-content.py --upgrade
 python -X utf8 scripts/verify-experience.py
