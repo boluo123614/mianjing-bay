@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<div th:replace="components/layout/header :: head(~{::title}, ~{}, ~{})">
+  <title>面经湾 · 校招与实习面经社区</title>
+</div>
+<link rel="stylesheet" href="/css/views/experience.css"/>
+<body id="body">
+<div th:replace="components/layout/navbar :: navbar"></div>
+<main class="bay-shell" id="bayHome">
+  <section class="bay-cover">
+    <div class="bay-copy">
+      <div class="bay-kicker">面经湾 &nbsp; / &nbsp; 校招与实习社区</div>
+      <h1>下一场面试，从这里准备</h1>
+      <form class="bay-search" action="/article/experience" role="search">
+        <input name="keyword" aria-label="搜索面经" placeholder="搜索公司、岗位或面试题" maxlength="100"/>
+        <button type="submit">搜面经</button>
+      </form>
+      <div class="bay-links" id="bayJobs"></div>
+    </div>
+    <svg class="bay-art" viewBox="0 0 500 246" aria-hidden="true">
+      <circle cx="349" cy="92" r="61" fill="#ffdc9e"/>
+      <path d="M0 167 Q104 145 179 155 T500 133V246H0" fill="#acdedd"/>
+      <path d="M0 189 Q100 151 247 178 T500 157V246H0" fill="#5abac5"/>
+      <path d="M392 187L414 64H440L459 187" fill="#f9ffff"/>
+      <path d="M404 120L410 87H444L449 120M393 178L399 148H452L458 178" fill="#2962b9"/>
+      <path d="M402 42L427 22L453 42ZM406 65H448V72H406Z" fill="#193f72"/>
+      <path d="M414 44H440V64H414Z" fill="#fff5c5" stroke="#193f72" stroke-width="4"/>
+      <path d="M310 202L367 175L407 169L457 173L500 147V246H310" fill="#265389"/>
+      <path d="M0 217Q150 180 300 204T500 196V246H0" fill="#3189b7"/>
+      <path d="M0 239Q131 199 311 225T500 219V246H0" fill="#225797"/>
+      <path d="M151 70q11 -5 20 6q7 -11 20 -9M225 44q7 -3 13 5q6 -8 15 -6" fill="none" stroke="#376993" stroke-width="3" stroke-linecap="round"/>
+      <path d="M208 172H286L272 185H220Z" fill="#214477"/>
+      <path d="M250 84V166H213Z" fill="#fff"/><path d="M255 115V166H280Z" fill="#ffe3ae"/>
+      <path d="M171 194h59m55 -42h52m-41 8h16M314 217h62m-325 4h74" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".72"/>
+    </svg>
+  </section>
+  <div class="bay-columns">
+    <section>
+      <div class="bay-line"><h2>最新面经</h2><a href="/article/experience">全部面经 →</a></div>
+      <div id="experienceList" class="mj-exp-list" aria-live="polite">正在加载面经…</div>
+      <a class="bay-more" href="/article/experience">进入面经库，查看更多</a>
+    </section>
+    <aside>
+      <section class="bay-box">
+        <div class="bay-line"><h2>面经最多的公司</h2><a href="/article/experience/companies">全部 →</a></div>
+        <div id="bayTop"></div>
+      </section>
+      <section class="bay-box"><h2>技术专题</h2><div id="bayTopics" class="bay-links">
+        <a th:each="topic : ${topics}" th:if="${topic.category != '全部'}" th:href="@{/article/category/{name}(name=${topic.category})}" th:text="${topic.category}"></a>
+        <a href="/?tab=articles">全部文章 →</a>
+      </div></section>
+      <section class="bay-box"><h2>分享你的面试经历</h2><p>按轮次记录问题、回答和复盘，帮助下一位求职者。</p>
+        <a class="bay-action" href="/article/experience/edit" th:attr="data-toggle=${global.isLogin ? null : 'modal'},data-target=${global.isLogin ? null : '#loginModal'}">写面经</a>
+      </section>
+    </aside>
+  </div>
+  <div th:replace="components/layout/footer :: footer"></div>
+</main>
+<script src="/js/biz/experience.js"></script>
+<script src="/js/biz/experience-search.js"></script>
+</body>
+</html>

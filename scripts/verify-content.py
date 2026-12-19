@@ -158,7 +158,7 @@ try:
     if upgrade:
         old_master = temp / "article-legacy-master.xml"
         master = classes[0] / "liquibase/master.xml"
-        old_master.write_text(re.sub(r'    <include file="liquibase/changelog/008_experience_subscription.xml"[^\n]*\n', '',
+        old_master.write_text(re.sub(r'    <include file="liquibase/changelog/(?:00[89]|010)_[a-z_]+.xml"[^\n]*\n', '',
                                      master.read_text(encoding="utf-8")), encoding="utf-8")
         old_app = launch("baseline-55", ("--spring.liquibase.change-log=classpath:article-legacy-master.xml",))
         record("baseline_migrations_55", sql("SELECT COUNT(*) FROM DATABASECHANGELOG;") == "55")
@@ -193,7 +193,7 @@ try:
         assert "PAICODING_DEEPSEEK_API_KEY" not in env
         extra = ()
     primary = launch("application", extra)
-    record("all_56_changesets_executed", sql("SELECT COUNT(*) FROM DATABASECHANGELOG WHERE EXECTYPE='EXECUTED';") == "56")
+    record("all_58_changesets_executed", sql("SELECT COUNT(*) FROM DATABASECHANGELOG WHERE EXECTYPE='EXECUTED';") == "58")
     record("claim_table_primary_key", sql("SELECT COUNT(*) FROM information_schema.STATISTICS WHERE TABLE_SCHEMA=DATABASE() "
                                          "AND TABLE_NAME='content_slug_claim' AND INDEX_NAME='PRIMARY' AND COLUMN_NAME='slug';") == "1")
     record("claims_start_empty", sql("SELECT COUNT(*) FROM content_slug_claim;") == "0")
@@ -230,8 +230,14 @@ try:
         return payload(web(browser, "/login/username", form={"username":name, "password":user_secret}))
     unauthenticated = client()
     editor, reader = client(), client()
+    wrong = json.loads(web(client(), "/login/username", form={"username":"qa-reader","password":"wrong-fixture"}))
+    record("incorrect_legacy_password_does_not_upgrade", wrong["status"]["code"] != 0
+           and sql("SELECT LENGTH(password) FROM user WHERE id=502;") == "32")
     login(editor, "qa-editor")
-    login(reader, "qa-reader")
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        record("concurrent_legacy_logins_succeed", all(pool.map(lambda c: login(c, "qa-reader"), [client(), reader])))
+    record("legacy_login_upgraded_once", sql("SELECT COUNT(*) FROM user WHERE id IN (501,502) AND password LIKE '{pbkdf2-v1}%';") == "2")
+    record("unique_login_index_present", sql("SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='user' AND index_name='uk_user_active_login' AND non_unique=0") == "1")
     cat = int(sql("SELECT MIN(id) FROM category;"))
     tag = int(sql("SELECT MIN(id) FROM tag;"))
     def article_request(title, **values):
@@ -261,6 +267,7 @@ try:
     registered = client()
     test_name = "localqa" + secrets.token_hex(4)
     new_id = payload(web(registered, "/login/register", form={"username":test_name,"password":user_secret}))
+    record("new_password_is_versioned", sql(f"SELECT password LIKE '{{pbkdf2-v1}}%' FROM user WHERE id={int(new_id)};") == "1")
     record("ordinary_registration_and_password_login",int(new_id)>0 and login(client(),test_name) is True)
     invite = json.loads(web(client(),"/login/register",
                              form={"username":"qaNoInvite","password":user_secret,"invitationCode":"OLD"}))
@@ -278,7 +285,7 @@ try:
     record("numeric_and_old_nested_links_redirect", final_url(f"/article/detail/{aid}") ==
            final_url(f"/article/detail/{aid}/old-alias") == base + "/" + slug)
     record("list_and_detail_api", str(aid) in json.dumps(payload(web(unauthenticated,
-           "/article/api/data/detail/"+str(aid)))) and "java-mian-shi" in web(unauthenticated, "/"))
+           "/article/api/data/detail/"+str(aid)))) and "java-mian-shi" in web(unauthenticated, "/?tab=articles"))
     editor_page = web(editor, f"/article/edit?articleId={aid}")
     creation_page = web(editor, "/article/edit")
     record("web_creation_optional_and_edit_readonly", "留空时根据标题自动生成" in creation_page
@@ -404,6 +411,13 @@ try:
         second_app = launch("second-instance", extra)
         appport = original_port
         second_base = f"http://127.0.0.1:{app_port_two}"
+        def register_same_name(endpoint):
+            name = "qaRaceUser" if endpoint == base else "QARACEUSER"
+            return json.loads(web(client(), "/login/register", form={"username":name,"password":user_secret}, endpoint=endpoint))
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            attempts = list(pool.map(register_same_name, [base,second_base]))
+        record("concurrent_registration_single_winner", sum(okay(a) for a in attempts) == 1
+               and sql("SELECT COUNT(*) FROM user WHERE user_name='qaRaceUser' AND deleted=0;") == "1")
         clients = [client(), client()]
         for auth in clients:
             login(auth, "qa-editor")

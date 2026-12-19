@@ -111,10 +111,14 @@
         $(".mj-exp-tab").removeClass("active");
         $(this).addClass("active");
         bucket = $(this).data("bucket");
+        history.replaceState(null, "", "?bucket=" + bucket);
         load(true);
       });
       $("#mineMore").on("click", function () { load(false); });
-      load(true);
+      var requested = new URLSearchParams(location.search).get("bucket");
+      var tab = $(".mj-exp-tab").filter(function () { return this.dataset.bucket === requested; });
+      if (tab.length) tab.trigger("click");
+      else load(true);
     });
   })(jQuery, window.ExperienceUI);
 </script>

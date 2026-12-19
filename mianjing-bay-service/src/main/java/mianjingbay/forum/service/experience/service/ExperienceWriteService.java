@@ -109,6 +109,7 @@ public class ExperienceWriteService {
     private Long create(ExperiencePostReq req, ExperienceMetaDO meta, List<ExperienceRoundDO> rounds,
                         Long authorId, String action) {
         validateAssociations(meta, null);
+        validateDictionary(req.getCategoryId(), req.getTagIds());
         if ("post".equals(action)) {
             requireComplete(meta, rounds);
         }
@@ -140,6 +141,7 @@ public class ExperienceWriteService {
         }
         checkVersion(existing, req.getExpectedVersion());
         validateAssociations(meta, existing);
+        validateDictionary(req.getCategoryId(), req.getTagIds());
         if ("post".equals(action)) {
             requireComplete(meta, rounds);
         }
@@ -188,6 +190,9 @@ public class ExperienceWriteService {
         checkVersion(meta, req.getExpectedVersion());
         if (target == PushStatusEnum.ONLINE.getCode()) {
             requireComplete(meta, listRounds(req.getArticleId()));
+            Set<Long> tags = new HashSet<>();
+            for (ArticleTagDO tag : articleTagDao.listArticleTags(article.getId())) tags.add(tag.getTagId());
+            validateDictionary(article.getCategoryId(), tags);
             if (Objects.equals(article.getStatus(), target)) {
                 // 重复通过同一已上线版本不应重复触发首次上线或产生新版本。
                 return;
@@ -423,6 +428,15 @@ public class ExperienceWriteService {
                 && meta.getDifficulty() != null && rounds != null && !rounds.isEmpty();
         if (!complete) {
             throw invalid("提交审核前请补全公司、岗位、招聘类型、批次、结果、难度和至少一轮面试");
+        }
+    }
+
+    private void validateDictionary(Long category, Set<Long> tags) {
+        if (category == null || !category.equals(metaMapper.activeCategory(category))) {
+            throw invalid("分类不存在或已停用，请重新选择");
+        }
+        if (tags == null || tags.isEmpty() || tags.size() > 3 || metaMapper.activeTags(tags).size() != tags.size()) {
+            throw invalid("请选择 1 到 3 个有效的技术标签");
         }
     }
 

@@ -189,8 +189,8 @@ public class ZsxqWhiteListServiceImpl implements ZsxqWhiteListService {
             user.setUserName("");
         }
 
-        // 密码重置为
-        user.setPassword(userPwdEncoder.encPwd("paicoding"));
+        // 取消密码登录，禁止设置公共默认口令。
+        user.setPassword("");
         userDao.saveUser(user);
     }
 }

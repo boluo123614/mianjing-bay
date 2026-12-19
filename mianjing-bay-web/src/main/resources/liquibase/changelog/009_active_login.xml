@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+    http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-3.5.xsd">
+
+    <changeSet id="009-active-login" author="mianjingbay">
+        <!-- 表达式继承原列排序规则，空登录名和软删除记录不参与唯一性判断。 -->
+        <sql><![CDATA[
+            CREATE UNIQUE INDEX uk_user_active_login ON `user`
+              ((CASE WHEN deleted = 0 AND TRIM(user_name) <> '' THEN user_name ELSE NULL END))
+        ]]></sql>
+        <rollback><sql>DROP INDEX uk_user_active_login ON `user`</sql></rollback>
+    </changeSet>
+</databaseChangeLog>

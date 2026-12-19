@@ -8,6 +8,7 @@ import mianjingbay.forum.api.model.vo.experience.JobPositionDTO;
 import mianjingbay.forum.api.model.vo.experience.JobPositionSaveReq;
 import mianjingbay.forum.service.experience.repository.entity.JobPositionDO;
 import mianjingbay.forum.service.experience.repository.mapper.JobPositionMapper;
+import mianjingbay.forum.service.experience.repository.mapper.ExperienceSearchOutboxMapper;
 import mianjingbay.forum.service.experience.support.ExperienceNameNormalizer;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
@@ -20,7 +21,10 @@ import java.util.List;
 public class JobPositionService {
     private final JobPositionMapper jobPositionMapper;
 
-    public JobPositionService(JobPositionMapper jobPositionMapper) {
+    private final ExperienceSearchOutboxMapper searchOutbox;
+
+    public JobPositionService(JobPositionMapper jobPositionMapper, ExperienceSearchOutboxMapper searchOutbox) {
+        this.searchOutbox = searchOutbox;
         this.jobPositionMapper = jobPositionMapper;
     }
 
@@ -48,6 +52,7 @@ public class JobPositionService {
             if (same != null && !same.getId().equals(stored.getId())) {
                 throw duplicate();
             }
+            boolean reindex = !display.equals(stored.getPositionName()) || !category.getCode().equals(stored.getCategoryCode());
             stored.setPositionName(display);
             stored.setNormalizedName(normalized);
             stored.setCategoryCode(category.getCode());
@@ -59,6 +64,7 @@ public class JobPositionService {
             } catch (DuplicateKeyException conflict) {
                 throw duplicate();
             }
+            if (reindex) searchOutbox.refreshJobPosition(stored.getId());
             return toDto(stored);
         }
         if (same != null) {

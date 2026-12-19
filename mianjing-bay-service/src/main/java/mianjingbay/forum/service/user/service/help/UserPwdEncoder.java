@@ -5,42 +5,52 @@ import org.springframework.stereotype.Component;
 import org.springframework.util.DigestUtils;
 
 import java.nio.charset.StandardCharsets;
-import java.util.Objects;
+import java.security.MessageDigest;
+import mianjingbay.forum.service.user.repository.entity.UserDO;
+import mianjingbay.forum.api.model.enums.user.LoginTypeEnum;
+import org.springframework.security.crypto.password.Pbkdf2PasswordEncoder;
 
-/**
- * 密码加密器，后续接入SpringSecurity之后，可以使用 PasswordEncoder 进行替换
- *
- * @author YiHui
- * @date 2022/12/5
- */
 @Component
 public class UserPwdEncoder {
-    /**
-     * 密码加盐，更推荐的做法是每个用户都使用独立的盐，提高安全性
-     */
+    private static final String PREFIX = "{pbkdf2-v1}";
+    private final Pbkdf2PasswordEncoder encoder = new Pbkdf2PasswordEncoder("", 16, 600000, 256);
+
+    public UserPwdEncoder() {
+        encoder.setAlgorithm(Pbkdf2PasswordEncoder.SecretKeyFactoryAlgorithm.PBKDF2WithHmacSHA256);
+    }
+
+    // 仅供旧账号验证。全部升级前不能轮换此配置。
     @Value("${security.salt}")
     private String salt;
-
     @Value("${security.salt-index}")
     private Integer saltIndex;
 
-    public boolean match(String plainPwd, String encPwd) {
-        return Objects.equals(encPwd(plainPwd), encPwd);
+    public boolean legacy(String hash) {
+        return hash != null && hash.matches("[a-f0-9]{32}");
     }
 
-    /**
-     * 明文密码处理
-     *
-     * @param plainPwd
-     * @return
-     */
-    public String encPwd(String plainPwd) {
-        if (plainPwd.length() > saltIndex) {
-            plainPwd = plainPwd.substring(0, saltIndex) + salt + plainPwd.substring(saltIndex);
-        } else {
-            plainPwd = plainPwd + salt;
+    public boolean disabledDefault(UserDO user, String input) {
+        if (!legacy(user.getPassword())) return false;
+        String name = user.getUserName();
+        return ("paicoding".equals(input) && !Integer.valueOf(LoginTypeEnum.USER_PWD.getType()).equals(user.getLoginType()))
+                || (Integer.valueOf(LoginTypeEnum.ZSXQ.getType()).equals(user.getLoginType())
+                && name != null && name.startsWith("zsxq_") && ("zsxqp_" + name.substring(5)).equals(input));
+    }
+
+    public boolean match(String plainPwd, String hash) {
+        if (plainPwd == null || plainPwd.isEmpty() || hash == null) return false;
+        if (hash.startsWith(PREFIX)) {
+            String encoded = hash.substring(PREFIX.length());
+            return encoded.matches("[a-f0-9]{96}") && encoder.matches(plainPwd, encoded);
         }
-        return DigestUtils.md5DigestAsHex(plainPwd.getBytes(StandardCharsets.UTF_8));
+        if (!legacy(hash)) return false;
+        int pos = Math.min(saltIndex, plainPwd.length());
+        String salted = plainPwd.substring(0, pos) + salt + plainPwd.substring(pos);
+        String digest = DigestUtils.md5DigestAsHex(salted.getBytes(StandardCharsets.UTF_8));
+        return MessageDigest.isEqual(hash.getBytes(StandardCharsets.US_ASCII), digest.getBytes(StandardCharsets.US_ASCII));
     }
 
+    public String encPwd(String plainPwd) {
+        return PREFIX + encoder.encode(plainPwd);
+    }
 }

@@ -7,4 +7,5 @@ public class CompanyDTO {
     private Long id;
     private String name;
     private Boolean enabled;
+    private Long experienceCount;
 }

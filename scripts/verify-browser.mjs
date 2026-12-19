@@ -57,9 +57,18 @@ try {
   const reader = await makePage("reader");
   await login(reader.page, "browser-reader");
   await reader.page.goto(base + "/article/experience", { waitUntil: "load" });
-  await reader.page.waitForTimeout(300);
+  await reader.page.locator("#resultSummary", {hasText: "已显示"}).waitFor();
   assert(!(await reader.page.locator("body").innerText()).includes(title), "draft must not be public");
   record("draft_not_visible_in_public_library", true);
+
+  await reader.page.goto(base + "/article/experience/companies");
+  await reader.page.locator("#findCompany").fill(companyName);
+  const directoryCard = reader.page.locator("#companies article", {hasText: companyName});
+  await directoryCard.getByText("0 篇面经").waitFor();
+  await directoryCard.getByRole("button", {name:"订阅", exact:true}).click();
+  await directoryCard.getByRole("button", {name:"取消订阅"}).click();
+  await directoryCard.getByRole("button", {name:"订阅", exact:true}).waitFor();
+  record("company_directory_supports_subscription_before_publication", true);
 
   // Continue the editor after saving draft, then submit through normal author flow.
   await author.page.goto(base + "/article/experience/edit?articleId=" + author.articleId, { waitUntil: "load" });
@@ -96,7 +105,18 @@ try {
   await reader.page.waitForTimeout(1000);
   assert(reader.frames.some(f => f.includes("CONNECTED")) && reader.sent.some(f => f.includes("SUBSCRIBE") && f.includes("/user/msg")));
   record("reader_browser_opens_real_stomp_websocket_and_subscribes_private_channel", true);
+  await reader.page.locator(".toast").first().waitFor({state: "hidden", timeout: 12000});
   await shot(reader.page, "03-reader-experience-detail");
+
+  const otherTab = await reader.context.newPage();
+  const subscribed = new Promise(resolve => otherTab.on("websocket", ws => {
+    ws.on("framesent", f => {
+      if (String(f.payload).includes("/user/msg")) resolve(true);
+    });
+  }));
+  await otherTab.goto(base + "/");
+  await Promise.race([subscribed, otherTab.waitForTimeout(8000).then(() => { throw Error("second tab subscription timeout"); })]);
+  await otherTab.close();
 
   // Second article: author submits new experience, admin approves; reader remains connected.
   await createExperience(author, { title: title2, markdown: markdown2, companyId, jobId, saveDraft: false, rounds: [["technical", "passed"], ["technical", "passed"]] });
@@ -116,6 +136,7 @@ try {
   await reader.page.locator("#companyId option").filter({ hasText: companyName }).waitFor({ state: "attached" });
   await reader.page.locator("#companyId").selectOption(String(companyId));
   await reader.page.locator("#jobPositionId").selectOption(String(jobId));
+  await reader.page.locator("#advanced summary").click();
   await reader.page.locator("#batchYear").fill("2027");
   await reader.page.locator("#season").selectOption("fall");
   await reader.page.locator("#overallResult").selectOption("passed");
@@ -123,6 +144,16 @@ try {
   await reader.page.locator("#roundStage").selectOption("technical");
   await reader.page.locator("#roundOrder").fill("2");
   await reader.page.locator("#roundResult").selectOption("passed");
+  const filtered = reader.page.waitForResponse(r => {
+    const u = new URL(r.url());
+    return u.pathname.endsWith("/experience/api/list") && u.searchParams.get("roundOrder") === "2"
+      && u.searchParams.get("roundStage") === "technical" && u.searchParams.get("companyId") === String(companyId)
+      && u.searchParams.get("jobPositionId") === String(jobId);
+  });
+  await reader.page.getByRole("button", {name:"应用筛选"}).click();
+  const filteredJson = await (await filtered).json();
+  assert.equal(filteredJson.status.code, 0);
+  assert.equal(Number(filteredJson.result.total), 2);
   await reader.page.locator("#experienceList .mj-exp-card").first().waitFor();
   const listText = await reader.page.locator("#experienceList").innerText();
   assert(listText.includes(title) && listText.includes(title2));
@@ -131,12 +162,17 @@ try {
 
   // Real ES search UI: wait for sync to be searchable, then submit filter form.
   await reader.page.goto(base + "/article/experience/search", { waitUntil: "load" });
+  await reader.page.locator("#advanced summary").click();
   await reader.page.locator("#keyword").fill("Redis");
   await reader.page.locator("#companyId").selectOption(String(companyId));
   await reader.page.locator("#roundStage").selectOption("technical");
   await reader.page.locator("#roundOrder").fill("2");
-  await reader.page.locator("#fullTextForm").evaluate(form => form.requestSubmit());
-  await reader.page.waitForFunction(() => document.querySelector("#searchSummary")?.innerText.includes("全文") && !document.querySelector("#searchSummary")?.innerText.includes("正在加载"), null, { timeout: 25000 });
+  const searched = reader.page.waitForResponse(r => r.url().includes("/experience/api/search?") && r.url().includes("roundOrder=2"));
+  await reader.page.locator("#filterForm").evaluate(form => form.requestSubmit());
+  const hit = (await (await searched).json()).result;
+  assert.equal(hit.source, "elasticsearch");
+  assert.equal(hit.keywordApplied, true);
+  await reader.page.waitForFunction(() => document.querySelector("#resultSummary")?.innerText.includes("全文") && !document.querySelector("#resultSummary")?.innerText.includes("正在加载"), null, { timeout: 25000 });
   const searchText = await reader.page.locator("body").innerText();
   assert(searchText.includes(title) && searchText.includes("全文检索"));
   record("real_es_search_ui_renders_company_technical_second_round_result", true);
@@ -149,25 +185,66 @@ try {
   assert(noticeText.includes(title2));
   record("subscription_notification_is_persisted_and_visible_on_notice_page", true);
   await shot(reader.page, "07-notice-list");
+  assert.equal(reader.frames.filter(f => f.includes("新面经") && f.includes(title2)).length, 1);
+  record("single_notification_frame_for_dual_subscription", true);
+  record("remaining_tab_receives_notification_after_other_tab_closes", true);
+  await reader.page.goto(base + "/");
+  await reader.page.locator("#bayHome .mj-exp-card", {hasText:title2}).waitFor();
+  await shot(reader.page, "09-home");
+  await reader.page.goto(base + "/article/experience/companies");
+  await reader.page.locator("#companies article", {hasText:companyName}).getByText("2 篇面经").waitFor();
+  await shot(reader.page, "10-companies");
+  for (const type of ["article","collection","read"]) {
+    await reader.page.goto(base + "/user/902?homeSelectType=" + type);
+    await reader.page.locator(".bay-personal").waitFor();
+    if (type === "article") await shot(reader.page, "11-profile");
+  }
+  const historyPath = base + "/user/api/articleList?userId=902&homeSelectType=read&page=1";
+  const guest = await browser.newContext();
+  for (const context of [reader.context, author.context, guest]) {
+    const response = await context.request.get(historyPath);
+    const data = await response.json();
+    assert.equal(data.status.code, 0);
+    assert.equal(JSON.stringify(data.result).includes(title), context === reader.context);
+  }
+  await guest.close();
+  record("reading_history_visible_to_owner_only", true);
+  await reader.page.goto(base + "/user/901");
+  assert.equal(await reader.page.locator(".bay-personal").count(), 0);
+  record("personal_navigation_only_on_own_profile", true);
+  await reader.page.goto(base + "/?tab=articles");
+  await reader.page.locator(".home-nav-classify").waitFor();
+  record("technical_article_tab_still_available", true);
   const pageErrors = [...admin.errors, ...author.errors, ...reader.errors];
   if (pageErrors.length) console.log("PAGE_ERRORS", pageErrors);
   record("browser_pages_have_no_uncaught_javascript_errors", pageErrors.length === 0);
   await reader.page.setViewportSize({ width: 390, height: 844 });
   const mobileOverflow = {};
-  for (const route of ["/article/experience", "/article/experience/search"]) {
+  for (const route of ["/", "/article/experience/companies", "/article/experience", "/article/experience/search"]) {
     await reader.page.goto(base + route, { waitUntil: "load" });
     await reader.page.waitForTimeout(900);
+    if (!route.endsWith("companies")) {
+      const card = reader.page.locator("#experienceList .mj-exp-card").first();
+      await card.waitFor();
+      const bounds = await card.boundingBox();
+      assert(bounds.y >= 0 && bounds.y + bounds.height <= 844, route + " first card outside viewport");
+    }
+    if (route === "/") await shot(reader.page, "12-mobile-home");
     mobileOverflow[route] = await reader.page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1);
   }
   record("mobile_width_390_library_and_search_have_no_horizontal_overflow", !Object.values(mobileOverflow).some(Boolean));
   await reader.page.goto(base + "/article/experience", { waitUntil: "load" });
   await reader.page.waitForTimeout(800);
   await shot(reader.page, "08-mobile-experience-library");
+  assert.deepEqual([...reader.errors, ...author.errors, ...admin.errors], []);
   console.log("WB_FRAMES", reader.frames.length, "WB_SENT", reader.sent.length);
 } catch (error) {
   failure = error;
   console.error("BROWSER_FAILURE", error?.stack || error);
 } finally {
+  if (failure) for (const ctx of browser.contexts()) {
+    for (const p of ctx.pages()) await shot(p, "failure-" + browser.contexts().indexOf(ctx)).catch(() => {});
+  }
   await browser.close();
 }
 fs.writeFileSync(path.join(out, "checks.json"), JSON.stringify({ checks, failure: failure ? String(failure.message || failure) : null }, null, 2));

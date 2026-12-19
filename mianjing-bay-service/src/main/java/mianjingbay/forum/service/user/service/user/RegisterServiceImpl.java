@@ -78,7 +78,8 @@ public class RegisterServiceImpl implements RegisterService {
         // 2. 保存用户登录信息
         user = new UserDO();
         user.setUserName(loginReq.getUsername());
-        user.setPassword(userPwdEncoder.encPwd(loginReq.getPassword()));
+        user.setPassword(loginReq.getPassword() == null && Integer.valueOf(LoginTypeEnum.ZSXQ.getType()).equals(loginReq.getLoginType())
+                ? "" : userPwdEncoder.encPwd(loginReq.getPassword()));
         // 使用传入的thirdAccountId，如果没有则设为空字符串
         user.setThirdAccountId(loginReq.getThirdAccountId() != null ? loginReq.getThirdAccountId() : "");
         // 根据传入的loginType设置，如果没有则默认为用户名密码登录

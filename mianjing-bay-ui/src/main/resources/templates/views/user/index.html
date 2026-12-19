@@ -19,6 +19,16 @@
         <div class="user-content">
           <!-- 主要内容 -->
           <div class="user-body">
+            <nav class="bay-links bay-personal" aria-label="我的面经和动态"
+                 th:if="${global.user != null and global.user.userId == vo.userHome.userId}">
+              <a href="/article/experience/mine">我的面经</a>
+              <a href="/article/experience/mine?bucket=draft">草稿</a>
+              <a href="/article/experience/mine?bucket=review">待审核</a>
+              <a href="/article/experience/subscriptions">我的订阅</a>
+              <a th:href="@{/user/{id}(id=${vo.userHome.userId},homeSelectType='collection')}">收藏</a>
+              <a th:href="@{/user/{id}(id=${vo.userHome.userId},homeSelectType='read')}">阅读历史</a>
+              <a href="/notice/system">通知</a>
+            </nav>
             <!-- 选择标签列表 -->
             <div
               th:replace="views/user/navbar/home-bar :: select_tag(${vo.homeSelectTags}, ${vo.userHome.userId})"

@@ -12,6 +12,13 @@ import java.util.List;
 import java.util.Collection;
 
 public interface ExperienceMetaMapper extends BaseMapper<ExperienceMetaDO> {
+    @Select("SELECT id FROM category WHERE id=#{id} AND status=1 AND deleted=0 FOR SHARE")
+    Long activeCategory(@Param("id") Long id);
+
+    @Select("<script>SELECT id FROM tag WHERE status=1 AND deleted=0 AND id IN "
+            + "<foreach collection='ids' item='id' open='(' separator=',' close=')'>#{id}</foreach> FOR SHARE</script>")
+    List<Long> activeTags(@Param("ids") Collection<Long> ids);
+
 
     @Select("SELECT * FROM experience_meta WHERE article_id = #{articleId} FOR UPDATE")
     ExperienceMetaDO selectForUpdate(@Param("articleId") Long articleId);
@@ -33,6 +40,9 @@ public interface ExperienceMetaMapper extends BaseMapper<ExperienceMetaDO> {
                                            @Param("cursorTime") Date cursorTime,
                                            @Param("cursorId") Long cursorId,
                                            @Param("limit") int limit);
+
+    List<mianjingbay.forum.api.model.vo.experience.CompanyDTO> directory(
+            @Param("req") mianjingbay.forum.api.model.vo.experience.ExperienceSearchReq req);
 
     long countPublic(@Param("req") mianjingbay.forum.api.model.vo.experience.ExperienceSearchReq req);
 

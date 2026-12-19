@@ -65,7 +65,7 @@ try:
     app = start_app()
     wait_for("app", lambda: "Started MianjingBayApplication" in (temp / "application.log").read_text(encoding="utf-8", errors="replace"), 100)
     status, home = http("/")
-    record("packaged_jar_starts_on_empty_mysql_redis", status == 200 and "面经湾" in home and sql("SELECT COUNT(*) FROM DATABASECHANGELOG WHERE EXECTYPE='EXECUTED';") == "56")
+    record("packaged_jar_starts_on_empty_mysql_redis", status == 200 and "面经湾" in home and sql("SELECT COUNT(*) FROM DATABASECHANGELOG WHERE EXECTYPE='EXECUTED';") == "58")
     record("new_environment_serves_experience_pages", http("/article/experience")[0] == 200 and "面经库" in http("/article/experience")[1])
     sql("INSERT INTO company(company_name,normalized_name,enabled) VALUES('部署演练标记公司','deployment-drill-marker',1);")
     record("app_reads_new_database_write", "部署演练标记公司" in http("/article/experience/api/options")[1])
@@ -81,7 +81,7 @@ try:
     with dump.open("rb") as src:
         restore = subprocess.run([str(binpath / "mysql.exe"), "--no-defaults", "--protocol=TCP", "--host=127.0.0.1", f"--port={mysqlport}", "--user=root", "--default-character-set=utf8mb4"], stdin=src, stderr=subprocess.PIPE, env=env, timeout=60, creationflags=hidden)
     require(restore.returncode == 0, "restore failed")
-    record("backup_restore_recovers_schema_and_data", sql("SELECT COUNT(*) FROM DATABASECHANGELOG WHERE EXECTYPE='EXECUTED';") == "56"
+    record("backup_restore_recovers_schema_and_data", sql("SELECT COUNT(*) FROM DATABASECHANGELOG WHERE EXECTYPE='EXECUTED';") == "58"
            and sql("SELECT company_name FROM company WHERE normalized_name='deployment-drill-marker';") == "部署演练标记公司")
     app2 = start_app(); wait_for("restored app", lambda: "Started MianjingBayApplication" in (temp / "application.log").read_text(encoding="utf-8", errors="replace")[-200000:], 100)
     record("jar_restarts_against_restored_database_and_serves_marker", "部署演练标记公司" in http("/article/experience/api/options")[1] and http("/article/experience")[0] == 200)

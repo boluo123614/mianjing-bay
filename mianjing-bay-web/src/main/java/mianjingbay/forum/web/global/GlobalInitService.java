@@ -103,6 +103,10 @@ public class GlobalInitService {
             Object currentDomain = request.getAttribute(CURRENT_DOMAIN_ATTRIBUTE);
             if (currentDomain instanceof String && !((String) currentDomain).isEmpty()) {
                 vo.setCurrentDomain((String) currentDomain);
+            } else if (request.getRequestURI().equals("/article/experience/companies")) {
+                vo.setCurrentDomain("companies");
+            } else if ("articles".equals(request.getParameter("tab")) || request.getRequestURI().startsWith("/article/category/")) {
+                vo.setCurrentDomain("articles");
             } else if (request.getRequestURI().startsWith("/article/experience")
                     || request.getRequestURI().startsWith("/admin-view/experience")) {
                 vo.setCurrentDomain("experience");

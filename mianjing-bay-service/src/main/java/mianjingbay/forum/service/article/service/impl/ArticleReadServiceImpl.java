@@ -47,6 +47,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import mianjingbay.forum.api.model.context.ReqInfoContext;
 import java.util.stream.Collectors;
 
 /**
@@ -330,6 +331,10 @@ public class ArticleReadServiceImpl implements ArticleReadService {
             // 用户的文章列表
             records = articleDao.listArticlesByUserId(userId, pageParam);
         } else if (select == HomeSelectEnum.READ) {
+            if (userId == null || ReqInfoContext.getReqInfo() == null
+                    || !userId.equals(ReqInfoContext.getReqInfo().getUserId())) {
+                return PageListVo.emptyVo();
+            }
             // 用户的阅读记录
             List<Long> articleIds = userFootService.queryUserReadArticleList(userId, pageParam);
             records = CollectionUtils.isEmpty(articleIds) ? Collections.emptyList() : articleDao.listPublished(articleIds);

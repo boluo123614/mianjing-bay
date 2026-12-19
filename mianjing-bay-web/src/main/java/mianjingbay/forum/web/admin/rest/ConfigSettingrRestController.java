@@ -9,7 +9,7 @@ import mianjingbay.forum.api.model.vo.banner.dto.ConfigDTO;
 import mianjingbay.forum.api.model.vo.constants.StatusEnum;
 import mianjingbay.forum.core.permission.Permission;
 import mianjingbay.forum.core.permission.UserRole;
-import mianjingbay.forum.service.config.service.impl.ConfigSettingServiceImpl;
+import mianjingbay.forum.service.config.service.ConfigSettingService;
 import io.swagger.annotations.Api;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cache.CacheManager;
@@ -28,10 +28,10 @@ import org.springframework.web.bind.annotation.*;
 public class ConfigSettingrRestController {
 
     @Autowired
-    private ConfigSettingServiceImpl configSettingService;
+    private ConfigSettingService configSettingService;
 
     @Autowired
-    private CacheManager caffeineCacheManager;
+    private CacheManager cacheManager;
 
     @Permission(role = UserRole.ADMIN)
     @PostMapping(path = "save")
@@ -72,8 +72,8 @@ public class ConfigSettingrRestController {
     @Permission(role = UserRole.ADMIN)
     @GetMapping(path = "refresh")
     public ResVo<String> refresh() {
-        caffeineCacheManager.getCacheNames().forEach(cacheName -> {
-            caffeineCacheManager.getCache(cacheName).clear();
+        cacheManager.getCacheNames().forEach(cacheName -> {
+            cacheManager.getCache(cacheName).clear();
         });
         return ResVo.ok("缓存已刷新");
     }

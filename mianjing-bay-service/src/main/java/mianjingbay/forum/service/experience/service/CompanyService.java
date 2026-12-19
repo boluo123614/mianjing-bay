@@ -7,6 +7,7 @@ import mianjingbay.forum.api.model.vo.experience.CompanyDTO;
 import mianjingbay.forum.api.model.vo.experience.CompanySaveReq;
 import mianjingbay.forum.service.experience.repository.entity.CompanyDO;
 import mianjingbay.forum.service.experience.repository.mapper.CompanyMapper;
+import mianjingbay.forum.service.experience.repository.mapper.ExperienceSearchOutboxMapper;
 import mianjingbay.forum.service.experience.support.ExperienceNameNormalizer;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
@@ -19,7 +20,10 @@ import java.util.List;
 public class CompanyService {
     private final CompanyMapper companyMapper;
 
-    public CompanyService(CompanyMapper companyMapper) {
+    private final ExperienceSearchOutboxMapper searchOutbox;
+
+    public CompanyService(CompanyMapper companyMapper, ExperienceSearchOutboxMapper searchOutbox) {
+        this.searchOutbox = searchOutbox;
         this.companyMapper = companyMapper;
     }
 
@@ -43,6 +47,7 @@ public class CompanyService {
             if (same != null && !same.getId().equals(stored.getId())) {
                 throw duplicate();
             }
+            boolean reindex = !display.equals(stored.getCompanyName());
             stored.setCompanyName(display);
             stored.setNormalizedName(normalized);
             if (req.getEnabled() != null) {
@@ -53,6 +58,7 @@ public class CompanyService {
             } catch (DuplicateKeyException conflict) {
                 throw duplicate();
             }
+            if (reindex) searchOutbox.refreshCompany(stored.getId());
             return toDto(stored);
         }
         if (same != null) {

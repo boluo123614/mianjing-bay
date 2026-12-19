@@ -1,7 +1,7 @@
 package mianjingbay.forum.core.util;
 
-import com.github.benmanes.caffeine.cache.Cache;
-import com.github.benmanes.caffeine.cache.Caffeine;
+import com.google.common.cache.Cache;
+import com.google.common.cache.CacheBuilder;
 import mianjingbay.forum.core.config.ImageProperties;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.CharUtils;
@@ -32,15 +32,15 @@ import java.util.concurrent.atomic.AtomicInteger;
 @Slf4j
 public class StrUtil {
     private static final String IMAGE_DIMENSION_CACHE_VERSION = "text-size-v12:";
-    private static final Cache<String, ImageDimension> IMAGE_DIMENSION_CACHE = Caffeine.newBuilder()
+    private static final Cache<String, ImageDimension> IMAGE_DIMENSION_CACHE = CacheBuilder.newBuilder()
             .maximumSize(2048)
             .expireAfterWrite(7, TimeUnit.DAYS)
             .build();
-    private static final Cache<String, Boolean> IMAGE_DIMENSION_MISS_CACHE = Caffeine.newBuilder()
+    private static final Cache<String, Boolean> IMAGE_DIMENSION_MISS_CACHE = CacheBuilder.newBuilder()
             .maximumSize(4096)
             .expireAfterWrite(1, TimeUnit.DAYS)
             .build();
-    private static final Cache<String, Boolean> IMAGE_DIMENSION_WARMING_CACHE = Caffeine.newBuilder()
+    private static final Cache<String, Boolean> IMAGE_DIMENSION_WARMING_CACHE = CacheBuilder.newBuilder()
             .maximumSize(4096)
             .expireAfterWrite(10, TimeUnit.MINUTES)
             .build();

@@ -89,6 +89,10 @@ public class CountServiceImpl implements CountService {
     @Override
     public UserStatisticInfoDTO queryUserStatisticInfo(Long userId) {
         Map<String, Integer> ans = RedisClient.hGetAll(CountConstants.USER_STATISTIC_INFO + userId, Integer.class);
+        if (!ans.containsKey(CountConstants.READ_COUNT)) {
+            initializeUserCounts(userId, true);
+            ans = RedisClient.hGetAll(CountConstants.USER_STATISTIC_INFO + userId, Integer.class);
+        }
         UserStatisticInfoDTO info = new UserStatisticInfoDTO();
         info.setFollowCount(ans.getOrDefault(CountConstants.FOLLOW_COUNT, 0));
         info.setArticleCount(ans.getOrDefault(CountConstants.ARTICLE_COUNT, 0));
@@ -102,6 +106,10 @@ public class CountServiceImpl implements CountService {
     @Override
     public ArticleFootCountDTO queryArticleStatisticInfo(Long articleId) {
         Map<String, Integer> ans = RedisClient.hGetAll(CountConstants.ARTICLE_STATISTIC_INFO + articleId, Integer.class);
+        if (!ans.containsKey(CountConstants.READ_COUNT)) {
+            initializeArticleCounts(articleId, true);
+            ans = RedisClient.hGetAll(CountConstants.ARTICLE_STATISTIC_INFO + articleId, Integer.class);
+        }
         ArticleFootCountDTO info = new ArticleFootCountDTO();
         info.setPraiseCount(ans.getOrDefault(CountConstants.PRAISE_COUNT, 0));
         info.setCollectionCount(ans.getOrDefault(CountConstants.COLLECTION_COUNT, 0));
@@ -112,6 +120,12 @@ public class CountServiceImpl implements CountService {
 
     @Override
     public void incrArticleReadCount(Long authorUserId, Long articleId) {
+        if (getArticleReadCount(CountConstants.ARTICLE_STATISTIC_INFO + articleId) == null) {
+            initializeArticleCounts(articleId, true);
+        }
+        if (getArticleReadCount(CountConstants.USER_STATISTIC_INFO + authorUserId) == null) {
+            initializeUserCounts(authorUserId, true);
+        }
         // 优化：只更新 Redis 计数器，不再直接写数据库
         // 定时任务 syncArticleReadCountToDb 会将 Redis 计数同步到数据库
         RedisClient.pipelineAction()
@@ -133,6 +147,7 @@ public class CountServiceImpl implements CountService {
         int batchSize = 20;
         while (true) {
             List<Long> userIds = userDao.scanUserId(userId, batchSize);
+            if (userIds.isEmpty()) break;
             userIds.forEach(this::refreshUserStatisticInfo);
             if (userIds.size() < batchSize) {
                 userId = userIds.get(userIds.size() - 1);
@@ -220,6 +235,10 @@ public class CountServiceImpl implements CountService {
      */
     @Override
     public void refreshUserStatisticInfo(Long userId) {
+        initializeUserCounts(userId, false);
+    }
+
+    private void initializeUserCounts(Long userId, boolean missingOnly) {
         // 用户的文章点赞数，收藏数，阅读计数
         ArticleFootCountDTO count = userFootDao.countArticleByUserId(userId);
         if (count == null) {
@@ -235,17 +254,24 @@ public class CountServiceImpl implements CountService {
         Integer articleNum = articleDao.countArticleByUser(userId);
 
         String key = CountConstants.USER_STATISTIC_INFO + userId;
-        RedisClient.hMSet(key, MapUtils.create(CountConstants.PRAISE_COUNT, count.getPraiseCount(),
-                CountConstants.COLLECTION_COUNT, count.getCollectionCount(),
-                CountConstants.READ_COUNT, count.getReadCount(),
-                CountConstants.FANS_COUNT, fansCount,
-                CountConstants.FOLLOW_COUNT, followCount,
-                CountConstants.ARTICLE_COUNT, articleNum));
-
+        setCount(key, CountConstants.PRAISE_COUNT, count.getPraiseCount(), missingOnly);
+        setCount(key, CountConstants.COLLECTION_COUNT, count.getCollectionCount(), missingOnly);
+        setCount(key, CountConstants.FANS_COUNT, fansCount, missingOnly);
+        setCount(key, CountConstants.FOLLOW_COUNT, followCount, missingOnly);
+        setCount(key, CountConstants.ARTICLE_COUNT, articleNum, missingOnly);
+        RedisClient.hInitCount(key, CountConstants.READ_COUNT, count.getReadCount());
     }
 
+    private void setCount(String key, String field, Number value, boolean missingOnly) {
+        if (missingOnly) RedisClient.hInitCount(key, field, value);
+        else RedisClient.hSet(key, field, value == null ? 0 : value);
+    }
 
     public void refreshArticleStatisticInfo(Long articleId) {
+        initializeArticleCounts(articleId, false);
+    }
+
+    private void initializeArticleCounts(Long articleId, boolean missingOnly) {
         ArticleFootCountDTO res = userFootDao.countArticleByArticleId(articleId);
         if (res == null) {
             res = new ArticleFootCountDTO();
@@ -253,12 +279,10 @@ public class CountServiceImpl implements CountService {
             res.setCommentCount(commentReadService.queryCommentCount(articleId));
         }
 
-        RedisClient.hMSet(CountConstants.ARTICLE_STATISTIC_INFO + articleId,
-                MapUtils.create(CountConstants.COLLECTION_COUNT, res.getCollectionCount(),
-                        CountConstants.PRAISE_COUNT, res.getPraiseCount(),
-                        CountConstants.READ_COUNT, res.getReadCount(),
-                        CountConstants.COMMENT_COUNT, res.getCommentCount()
-                )
-        );
+        String key = CountConstants.ARTICLE_STATISTIC_INFO + articleId;
+        setCount(key, CountConstants.COLLECTION_COUNT, res.getCollectionCount(), missingOnly);
+        setCount(key, CountConstants.PRAISE_COUNT, res.getPraiseCount(), missingOnly);
+        setCount(key, CountConstants.COMMENT_COUNT, res.getCommentCount(), missingOnly);
+        RedisClient.hInitCount(key, CountConstants.READ_COUNT, res.getReadCount());
     }
 }

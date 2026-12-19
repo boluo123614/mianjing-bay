@@ -1,7 +1,7 @@
 package mianjingbay.forum.core.net;
 
-import com.github.benmanes.caffeine.cache.Cache;
-import com.github.benmanes.caffeine.cache.Caffeine;
+import com.google.common.cache.Cache;
+import com.google.common.cache.CacheBuilder;
 import mianjingbay.forum.core.config.ProxyProperties;
 
 import java.net.InetSocketAddress;
@@ -18,7 +18,7 @@ public class ProxyCenter {
     /**
      * 记录每个source使用的proxy索引
      */
-    private static final Cache<String, Integer> HOST_PROXY_INDEX = Caffeine.newBuilder().maximumSize(16).build();
+    private static final Cache<String, Integer> HOST_PROXY_INDEX = CacheBuilder.newBuilder().maximumSize(16).build();
     /**
      * proxy
      */

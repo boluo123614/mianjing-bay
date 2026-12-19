@@ -98,6 +98,7 @@ def stop_tree(p):
         p.wait(timeout=20)
     except subprocess.TimeoutExpired:
         p.kill()
+        p.wait(timeout=10)
 
 
 def wait_port(port, child, timeout):
@@ -278,7 +279,7 @@ try:
                                      "--mianjing-bay.experience-search.max-attempts=3"])
     wait_port(appport, app, 100)
     wait_until("application startup", lambda: "Started MianjingBayApplication" in (temp / "application.log").read_text(encoding="utf-8", errors="replace"), 50)
-    record("migrations_56_with_search_tables", sql("SELECT COUNT(*) FROM DATABASECHANGELOG WHERE EXECTYPE='EXECUTED';") == "56"
+    record("migrations_58_with_search_tables", sql("SELECT COUNT(*) FROM DATABASECHANGELOG WHERE EXECTYPE='EXECUTED';") == "58"
            and sql("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name IN "
                    "('experience_search_outbox','experience_search_index_history');") == "2")
 
@@ -362,6 +363,15 @@ try:
            and int(found["list"][0]["article"]["articleId"]) == aid
            and any("<em>" in s["fragment"] for s in found["list"][0]["highlights"])
            and found["aggregations"]["companies"][0]["count"] == 1)
+    renamed = api_post(admin, "/api/admin/experience/company/save",
+                       {"id":company_id, "name":"OceanReindexLab", "enabled":True})
+    require(okay(renamed), "rename company")
+    wait_event(aid, 3)
+    record("company_rename_reindexes_same_business_version",
+           es_doc(aid).get("companyName") == "OceanReindexLab" and search(keyword="OceanReindexLab")["total"] == 1)
+    require(okay(api_post(admin, "/api/admin/experience/company/save",
+                         {"id":company_id, "name":"星河科技", "enabled":True})), "restore company")
+    wait_event(aid, 3)
     no_cross = search(keyword="Redis", roundStage="technical", roundOrder=2, roundResult="rejected")
     record("nested_round_filter_does_not_cross_match_hr_round", no_cross["total"] == 0 and no_cross["list"] == [])
     record("no_hit_is_successful_es_result_not_fallback", search(keyword="绝对不存在的词ZQX")["source"] == "elasticsearch")
@@ -376,7 +386,7 @@ try:
            and "title" not in hidden_doc and "content" not in hidden_doc)
     record("draft_keyword_never_searchable", search(keyword="机密草稿词")["total"] == 0)
     realtime_page = web(client(), "/article/experience/search")
-    record("search_page_rendered", "搜索面经" in realtime_page and "experience-search.js" in realtime_page)
+    record("search_page_rendered", 'id="filterForm"' in realtime_page and 'id="keyword"' in realtime_page and "experience-search.js" in realtime_page)
 
     a.update({"expectedVersion": 3, "title": "Redis 缓存实战修订版", "content": "REVISED_REDIS_BODY 不应在送审期间公开",
               "actionType": "post"})

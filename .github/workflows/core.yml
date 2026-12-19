@@ -18,6 +18,7 @@ jobs:
           cache: maven
       - name: Compile all modules and run the core suite
         run: |
+          touch "$RUNNER_TEMP/core-start"
           tests=$(paste -sd, scripts/core-tests.txt)
           mvn -B -ntp -Pdev "-Dtest=$tests" -Dsurefire.failIfNoSpecifiedTests=false -DfailIfNoTests=false test
-          python3 scripts/check-core-reports.py
+          python3 scripts/check-core-reports.py --since "$RUNNER_TEMP/core-start"

@@ -10,6 +10,7 @@ ContentSlugServiceTest
 DynamicConfigContainerRedactionTest
 ForumExceptionHandlerTest
 GlobalInitServiceMiniProgramTest
+GuavaCacheConfigTest
 HighlightRelocationTest
 InviteRedemptionPolicyTest
 LoginServiceImplRegistrationTest
@@ -25,6 +26,10 @@ UrlSlugUtilArticlePathTest
 UserAiDaoInviteCodeTest
 UserInviteCodeTest
 UserSessionRevocationTest
+UserPwdEncoderTest
+CountServiceImplTest
+ImageValidatorTest
+NotifyConnectionTest
 WxCallbackSignatureTest
 WxMiniProgramAuthServiceTest
 WxMiniProgramRestControllerTest

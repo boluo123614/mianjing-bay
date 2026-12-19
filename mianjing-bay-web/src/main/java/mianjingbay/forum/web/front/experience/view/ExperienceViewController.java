@@ -34,7 +34,12 @@ public class ExperienceViewController {
 
     @GetMapping(path = "/search")
     public String search() {
-        return "views/experience/search";
+        return "views/experience/index";
+    }
+
+    @GetMapping(path = "/companies")
+    public String companies() {
+        return "views/experience/companies";
     }
 
     @Permission(role = UserRole.LOGIN)

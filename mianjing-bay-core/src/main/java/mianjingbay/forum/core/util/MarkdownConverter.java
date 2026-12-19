@@ -10,8 +10,9 @@ import com.vladsch.flexmark.ext.footnotes.FootnoteExtension;
 import com.vladsch.flexmark.ext.gfm.tasklist.TaskListExtension;
 import com.vladsch.flexmark.ext.gitlab.GitLabExtension;
 import com.vladsch.flexmark.ext.tables.TablesExtension;
-import com.github.benmanes.caffeine.cache.Cache;
-import com.github.benmanes.caffeine.cache.Caffeine;
+import com.google.common.cache.CacheLoader;
+import com.google.common.cache.LoadingCache;
+import com.google.common.cache.CacheBuilder;
 import com.vladsch.flexmark.html.HtmlRenderer;
 import com.vladsch.flexmark.parser.Parser;
 import com.vladsch.flexmark.util.data.MutableDataSet;
@@ -41,17 +42,17 @@ public class MarkdownConverter {
      * 但 flexmark 全量解析很耗时（占文章页 TTFB 的 30~50%）。按内容缓存，命中即免去重复解析。
      * 文章被编辑后内容变化 → key 变化 → 自动重新渲染，不会有脏数据。
      */
-    private static final Cache<String, String> HTML_CACHE = Caffeine.newBuilder()
+    private static final LoadingCache<String, String> HTML_CACHE = CacheBuilder.newBuilder()
             .maximumSize(512)
             .expireAfterAccess(Duration.ofHours(6))
-            .build();
+            .build(CacheLoader.from(MarkdownConverter::doMarkdownToHtml));
 
     // 定义一个静态方法，将 Markdown 文本转换为 HTML
     public static String markdownToHtml(String markdown) {
         if (markdown == null) {
             return "";
         }
-        return HTML_CACHE.get(markdown, MarkdownConverter::doMarkdownToHtml);
+        return HTML_CACHE.getUnchecked(markdown);
     }
 
     private static String doMarkdownToHtml(String markdown) {

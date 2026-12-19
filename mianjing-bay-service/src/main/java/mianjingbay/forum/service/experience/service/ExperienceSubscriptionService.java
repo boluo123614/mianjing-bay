@@ -51,24 +51,7 @@ public class ExperienceSubscriptionService {
     }
 
     public List<ExperienceSubscriptionDTO> mine(Long userId) {
-        List<ExperienceSubscriptionDTO> result = new ArrayList<>();
-        for (ExperienceSubscriptionDO row : mapper.listActive(userId)) {
-            ExperienceSubscriptionDTO dto = new ExperienceSubscriptionDTO();
-            dto.setTargetType(row.getTargetType());
-            dto.setTargetId(row.getTargetId());
-            dto.setSubscribedAt(row.getSubscribedAt());
-            if ("company".equals(row.getTargetType())) {
-                CompanyDO target = companyService.find(row.getTargetId());
-                dto.setName(target == null ? "已删除公司" : target.getCompanyName());
-                dto.setEnabled(target != null && target.getEnabled() != null && target.getEnabled() == 1);
-            } else {
-                JobPositionDO target = jobPositionService.find(row.getTargetId());
-                dto.setName(target == null ? "已删除岗位" : target.getPositionName());
-                dto.setEnabled(target != null && target.getEnabled() != null && target.getEnabled() == 1);
-            }
-            result.add(dto);
-        }
-        return result;
+        return mapper.listActive(userId);
     }
 
     private String normalize(ExperienceSubscriptionReq req) {

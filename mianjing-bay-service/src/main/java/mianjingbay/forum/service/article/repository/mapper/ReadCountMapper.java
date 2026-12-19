@@ -23,7 +23,7 @@ public interface ReadCountMapper extends BaseMapper<ReadCountDO> {
      */
     @Insert("INSERT INTO read_count (document_id, document_type, cnt, create_time, update_time) " +
             "VALUES (#{documentId}, #{documentType}, #{cnt}, NOW(), NOW()) " +
-            "ON DUPLICATE KEY UPDATE cnt = #{cnt}, update_time = NOW()")
+            "ON DUPLICATE KEY UPDATE cnt = GREATEST(cnt, #{cnt}), update_time = NOW()")
     void insertOrUpdate(@Param("documentId") Long documentId,
                         @Param("documentType") Integer documentType,
                         @Param("cnt") Integer cnt);

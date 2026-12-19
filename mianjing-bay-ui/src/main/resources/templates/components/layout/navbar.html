@@ -27,6 +27,9 @@
             <div class="dropdown-menu">
               <a class="dropdown-item" href="/">首页</a>
               <a class="dropdown-item" href="/article/experience">面经库</a>
+              <a class="dropdown-item" href="/article/experience/companies">公司库</a>
+              <a class="dropdown-item" href="/?tab=articles">技术文章</a>
+              <a class="dropdown-item" href="/article/experience/edit">写面经</a>
               <a class="dropdown-item" href="/column">教程</a>
               <a class="dropdown-item"
                  th:each="item : ${global.navbarItems}"
@@ -44,7 +47,9 @@
                   th:class="${'nav-item' + (!#strings.equals(global.currentDomain, 'column')
                     && !#strings.equals(global.currentDomain, 'follow')
                     && !#strings.equals(global.currentDomain, 'chat')
-                    && !#strings.equals(global.currentDomain, 'experience')? ' selected-domain' : '')}"
+                    && !#strings.equals(global.currentDomain, 'companies')
+                  && !#strings.equals(global.currentDomain, 'articles')
+                  && !#strings.equals(global.currentDomain, 'experience')? ' selected-domain' : '')}"
                   class="nav-item"
           >
             <a class="nav-link" href="/">首页</a>
@@ -54,6 +59,12 @@
                   class="nav-item"
           >
             <a class="nav-link" href="/article/experience">面经库</a>
+          </li>
+          <li class="nav-item" th:classappend="${global.currentDomain == 'companies' ? 'selected-domain' : ''}">
+            <a class="nav-link" href="/article/experience/companies">公司库</a>
+          </li>
+          <li class="nav-item" th:classappend="${global.currentDomain == 'articles' ? 'selected-domain' : ''}">
+            <a class="nav-link" href="/?tab=articles">技术文章</a>
           </li>
           <li
                   th:class="${'nav-item' + (#strings.equals(global.currentDomain, 'column') ? ' selected-domain' : '')}"
@@ -81,7 +92,7 @@
                 th:data-target="${global.isLogin ? '' : '#loginModal'}"
                 th:data-toggle="${global.isLogin ? '' : 'modal'}"
         >
-          写文章
+          写面经
         </button>
         <ul th:if="${!global.isLogin}">
           <!--  待登录 -->
@@ -178,7 +189,10 @@
                   <a class="dropdown-item" data-target="#registerModal" data-toggle="modal" href=""
                      th:if="${global.user != null && global.user.starStatus != null && global.user.starStatus.code == -1}">绑定星球编号</a>
                   <a class="dropdown-item" data-target="#accountModify" data-toggle="modal"  href="">迁移账号</a>
-                  <a id="logoutBtn" href="/logout" class="dropdown-item">登出</a>
+                  <a class="dropdown-item" href="/article/experience/mine">我的面经</a>
+              <a class="dropdown-item" href="/article/experience/subscriptions">我的订阅</a>
+              <a class="dropdown-item" href="/article/edit">写技术文章</a>
+              <a id="logoutBtn" href="/logout" class="dropdown-item">登出</a>
                 </div>
               </div>
             </div>
@@ -553,7 +567,7 @@
         // 新页面打开文章编辑
         // 移除本地缓存
         localStorage.removeItem('articleTitle');
-        window.open("/article/edit")
+        window.location.assign("/article/experience/edit")
       }
     })
 

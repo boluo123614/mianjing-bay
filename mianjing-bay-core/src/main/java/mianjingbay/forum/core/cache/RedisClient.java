@@ -190,6 +190,11 @@ public class RedisClient {
         return result;
     }
 
+    public static void hInitCount(String key, String field, Number baseline) {
+        template.execute((RedisCallback<Boolean>) con ->
+                con.hSetNX(keyBytes(key), valBytes(field), valBytes(baseline == null ? 0 : baseline)));
+    }
+
     public static <T> T hGet(String key, String field, Class<T> clz) {
         return template.execute((RedisCallback<T>) con -> {
             byte[] records = con.hGet(keyBytes(key), valBytes(field));

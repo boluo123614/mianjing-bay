@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<div th:replace="components/layout/header :: head(~{::title}, ~{}, ~{})">
+  <title>公司库 - 面经湾</title>
+</div>
+<link rel="stylesheet" href="/css/views/experience.css"/>
+<body id="body">
+<div th:replace="components/layout/navbar :: navbar"></div>
+<main class="bay-shell" id="bayCompanies" th:data-login="${global.isLogin}">
+  <div class="bay-line"><h1>公司库</h1><a th:if="${global.isLogin}" href="/article/experience/subscriptions">我的订阅 →</a></div>
+  <p>按公开面经数量排序。订阅公司后，新面经上线时你会收到站内通知。</p>
+  <div class="bay-search"><input type="search" id="findCompany" placeholder="输入公司名称" aria-label="搜索公司"/></div>
+  <div id="companyStatus" role="status"></div>
+  <section id="companies" class="bay-directory">正在加载公司…</section>
+  <div th:replace="components/layout/footer :: footer"></div>
+</main>
+<script src="/js/biz/experience.js"></script>
+<script src="/js/biz/experience-search.js"></script>
+</body>
+</html>

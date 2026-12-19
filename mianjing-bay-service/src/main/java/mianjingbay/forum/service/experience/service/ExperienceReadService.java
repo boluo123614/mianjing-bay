@@ -149,6 +149,10 @@ public class ExperienceReadService {
         return PageVo.build(rows, size, page, total);
     }
 
+    public List<CompanyDTO> directory() {
+        return metaMapper.directory(new ExperienceSearchReq());
+    }
+
     public ExperienceOptionsDTO options() {
         ExperienceOptionsDTO options = new ExperienceOptionsDTO();
         options.setCompanies(companyService.list(true));

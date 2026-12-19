@@ -243,7 +243,7 @@ try:
             break
         time.sleep(.3)
     require(app.poll() is None, "Spring Boot did not finish startup")
-    record("empty_database_56_changesets", sql("SELECT COUNT(*) FROM DATABASECHANGELOG WHERE EXECTYPE='EXECUTED';") == "56")
+    record("empty_database_58_changesets", sql("SELECT COUNT(*) FROM DATABASECHANGELOG WHERE EXECTYPE='EXECUTED';") == "58")
     record("all_four_domain_tables_exist", sql(
         "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() "
         "AND table_name IN ('company','job_position','experience_meta','experience_round');") == "4")
@@ -334,6 +334,16 @@ try:
     def public_list(params, browser=None):
         return api_get(browser or client(), "/article/experience/api/list", params)
 
+    def write_counts():
+        return sql("SELECT (SELECT COUNT(*) FROM article),(SELECT COUNT(*) FROM article_detail),"
+                   "(SELECT COUNT(*) FROM experience_meta),(SELECT COUNT(*) FROM experience_round),"
+                   "(SELECT COUNT(*) FROM content_slug_claim),(SELECT COUNT(*) FROM experience_search_outbox),"
+                   "(SELECT COUNT(*) FROM experience_publish_event);")
+    initial = write_counts()
+    for field, value in (("categoryId", 99999991), ("tagIds", [99999992])):
+        bad = article_body("无效字典检查", "post", "INVALID_DICTIONARY_BODY")
+        bad.update({"experience": full_meta(), "rounds": full_rounds(), field: value})
+        record("invalid_dictionary_no_side_effects_" + field, not okay(save_as(author, bad)) and write_counts() == initial)
     main_payload = article_body("星河科技 Java 后端秋招面经")
     draft_resp = save_as(author, main_payload)
     main_id = as_long(payload(json.dumps(draft_resp))["articleId"])
@@ -412,7 +422,14 @@ try:
     anonymous_rounds = public_list({"roundStage": "technical", "roundOrder": 2})
     record("stage_only_filter_still_deduplicates_rounds",
            okay(anonymous_rounds) and int(anonymous_rounds["result"]["total"]) == 1)
+    # 本轮专用 Redis，只移除合成面经对应的统计键，验证历史阅读数回源加一。
+    sql(f"INSERT INTO read_count(document_type,document_id,cnt) VALUES(1,{main_id},169) ON DUPLICATE KEY UPDATE cnt=169;")
+    with socket.create_connection(("127.0.0.1",redisport),timeout=3) as conn:
+        conn.sendall(f"AUTH {redis_secret}\r\nDEL pai_article_statistic_{main_id}\r\n".encode())
+        with conn.makefile("rb") as reply:
+            require(reply.readline().strip() == b"+OK" and reply.readline().startswith(b":"), "isolated Redis reset failed")
     detail_json = payload(web(client(), f"/article/api/data/detail/{main_id}"))
+    record("cold_read_count_restored_then_incremented", int(detail_json["article"]["count"]["readCount"]) == 170)
     api_meta = detail_json["article"]["experience"]["meta"]
     record("public_detail_reuses_article_and_exposes_structured_meta",
            "BODY_MAIN" in detail_json["article"]["content"]
@@ -421,7 +438,7 @@ try:
     detail_page = web(client(), "/" + main_slug)
     list_page = web(client(), "/article/experience")
     record("web_pages_render_experience_shell_and_structured_detail",
-           "结构化面经" in detail_page and "星河科技" in detail_page and "技术二面" in detail_page
+           "面试概况" in detail_page and detail_page.index("面试概况") < detail_page.index('id="highlightRelocation"') and "星河科技" in detail_page and "技术二面" in detail_page
            and "面经库" in list_page and "/js/biz/experience.js" in list_page)
 
     comment_resp = api_post(reader, "/comment/api/post",
@@ -565,7 +582,7 @@ try:
                             {"articleId": mini_id, "expectedVersion": 2, "action": "approve"})
     require(okay(mini_approve), "mini experience approval failed")
     mini_filter = public_list({"companyId": as_long(mini_company["id"]), "roundStage": "technical",
-                               "roundOrder": 1, "roundResult": "passed"})
+                               "roundOrder": 2, "roundResult": "passed"})
     record("filter_technical_second_with_duplicate_passed_round_still_one_row",
            int(mini_filter["result"]["total"]) == 1
            and len(mini_filter["result"]["list"][0]["rounds"]) == 3
@@ -778,7 +795,7 @@ try:
             for _ in range(warmup_requests):
                 warm = public_list(bench_params, bench_client)
                 require(okay(warm), "benchmark warmup failed")
-            samples_ms, ids, total = [], None, None
+            samples_ms, ids, total, hashes = [], None, None, []
             started = time.perf_counter()
             for _ in range(measured_requests):
                 one_start = time.perf_counter()
@@ -787,6 +804,8 @@ try:
                 require(okay(response), "benchmark measured request failed")
                 ids = [as_long(item["articleId"]) for item in response["result"]["list"]]
                 total = int(response["result"]["total"])
+                hashes.append(hashlib.sha256(json.dumps([total, ids]).encode()).hexdigest())
+                require(hashes[-1] == hashes[0] and total == 400, "benchmark result changed between requests")
             elapsed = time.perf_counter() - started
             return {
                 "variant": variant, "requests": measured_requests, "warmup": warmup_requests,
@@ -796,14 +815,16 @@ try:
                 "p50_ms": round(percentile(samples_ms, .50), 3),
                 "p95_ms": round(percentile(samples_ms, .95), 3),
                 "min_ms": round(min(samples_ms), 3), "max_ms": round(max(samples_ms), 3),
-                "first_page_ids": ids, "total": total,
+                "first_page_ids": ids, "total": total, "sample_ms": samples_ms, "sample_id_hashes": hashes,
             }
 
-        baseline_plan_sql = (
-            "EXPLAIN SELECT a.id, em.first_published_at, em.company_id "
-            "FROM experience_meta em INNER JOIN article a ON a.id = em.article_id "
-            "WHERE a.deleted=0 AND a.status=1 AND em.first_published_at IS NOT NULL "
-            f"AND em.company_id={target_company_id} ORDER BY em.first_published_at DESC, a.id DESC LIMIT 20;")
+        # 与 ExperienceMetaMapper.listPublic 共用投影和可见性条件，首屏多查一行判断是否还有下一页。
+        mapper = ElementTree.parse(repo / "mianjing-bay-service/src/main/resources/mapper/ExperienceMetaMapper.xml")
+        projection = mapper.find(".//sql[@id='publicColumns']").text.strip()
+        visibility = mapper.find(".//sql[@id='publicWhere']").text.strip()
+        query_head = "EXPLAIN " + projection + " " + visibility
+        query_tail = " ORDER BY em.first_published_at DESC, a.id DESC LIMIT 21;"
+        baseline_plan_sql = query_head + f" AND em.company_id={target_company_id}" + query_tail
         benchmark_rounds = []
         baseline_explain = optimized_explain = None
         for round_no in range(1, 4):
@@ -827,16 +848,10 @@ try:
                     "index changed the API result")
             benchmark_rounds.append({"round": round_no, "without_company_index": baseline_run,
                                      "with_company_index": optimized_run})
-        default_plan = sql_table(
-            "EXPLAIN SELECT a.id, em.first_published_at FROM experience_meta em "
-            "INNER JOIN article a ON a.id = em.article_id WHERE a.deleted=0 AND a.status=1 "
-            "AND em.first_published_at IS NOT NULL ORDER BY em.first_published_at DESC, a.id DESC LIMIT 20;")
-        round_plan = sql_table(
-            "EXPLAIN SELECT em.article_id FROM experience_meta em INNER JOIN article a ON a.id=em.article_id "
-            "WHERE a.deleted=0 AND a.status=1 AND em.first_published_at IS NOT NULL AND EXISTS ("
+        default_plan = sql_table(query_head + query_tail)
+        round_plan = sql_table(query_head + " AND EXISTS ("
             "SELECT 1 FROM experience_round er WHERE er.article_id=em.article_id "
-            "AND er.stage_code='technical' AND er.stage_order=2 AND er.round_result='passed') "
-            "ORDER BY em.first_published_at DESC, a.id DESC LIMIT 20;")
+            "AND er.stage_code='technical' AND er.stage_order=2 AND er.round_result='passed')" + query_tail)
         result["benchmark"] = {
             "environment": {
                 "platform": platform.platform(), "python": platform.python_version(),
@@ -849,6 +864,7 @@ try:
             "query": "/article/experience/api/list?companyId=<target>&size=20",
             "rounds": benchmark_rounds,
             "explain": {
+                "company_sql": baseline_plan_sql,
                 "company_without_company_index": baseline_explain,
                 "company_with_company_index": optimized_explain,
                 "default_latest": default_plan,

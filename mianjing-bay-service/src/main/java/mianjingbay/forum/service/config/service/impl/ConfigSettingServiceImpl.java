@@ -13,6 +13,8 @@ import mianjingbay.forum.service.config.repository.entity.ConfigDO;
 import mianjingbay.forum.service.config.repository.params.SearchConfigParams;
 import mianjingbay.forum.service.config.service.ConfigSettingService;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.cache.annotation.CacheConfig;
+import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -24,12 +26,14 @@ import java.util.List;
  * @date 2022-07-24
  */
 @Service
+@CacheConfig(cacheNames = {"article", "column"})
 public class ConfigSettingServiceImpl implements ConfigSettingService {
 
     @Autowired
     private ConfigDao configDao;
 
     @Override
+    @CacheEvict(allEntries = true)
     public void saveConfig(ConfigReq configReq) {
         ConfigDO configDO = ConfigStructMapper.INSTANCE.toDO(configReq);
         if (NumUtil.nullOrZero(configReq.getConfigId())) {
@@ -41,6 +45,7 @@ public class ConfigSettingServiceImpl implements ConfigSettingService {
     }
 
     @Override
+    @CacheEvict(allEntries = true)
     public void deleteConfig(Integer configId) {
         ConfigDO configDO = configDao.getById(configId);
         if (configDO != null){
@@ -50,6 +55,7 @@ public class ConfigSettingServiceImpl implements ConfigSettingService {
     }
 
     @Override
+    @CacheEvict(allEntries = true)
     public void operateConfig(Integer configId, Integer pushStatus) {
         ConfigDO configDO = configDao.getById(configId);
         if (configDO != null){

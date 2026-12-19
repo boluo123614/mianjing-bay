@@ -21,21 +21,21 @@ public interface ExperiencePublishEventMapper extends BaseMapper<ExperiencePubli
             + "ORDER BY id LIMIT #{limit}")
     List<Long> selectPending(@Param("limit") int limit);
 
-    @Update("UPDATE experience_publish_event SET locked_until=TIMESTAMPADD(SECOND,#{lease},CURRENT_TIMESTAMP(3)), "
+    @Update("UPDATE experience_publish_event SET lease_token=#{token},locked_until=TIMESTAMPADD(SECOND,#{lease},CURRENT_TIMESTAMP(3)), "
             + "attempt_count=attempt_count+1 WHERE id=#{id} AND publish_state='PENDING' "
             + "AND next_attempt_at IS NOT NULL AND next_attempt_at <= CURRENT_TIMESTAMP(3) "
             + "AND (locked_until IS NULL OR locked_until < CURRENT_TIMESTAMP(3))")
-    int claim(@Param("id") Long id, @Param("lease") int lease);
+    int claim(@Param("id") Long id, @Param("lease") int lease, @Param("token") String token);
 
-    @Update("UPDATE experience_publish_event SET publish_state='PUBLISHED',locked_until=NULL,last_error=NULL "
-            + "WHERE id=#{id} AND publish_state='PENDING'")
-    int markPublished(@Param("id") Long id);
+    @Update("UPDATE experience_publish_event SET publish_state='PUBLISHED',lease_token=NULL,locked_until=NULL,last_error=NULL "
+            + "WHERE id=#{id} AND publish_state='PENDING' AND lease_token=#{token}")
+    int markPublished(@Param("id") Long id, @Param("token") String token);
 
-    @Update("UPDATE experience_publish_event SET locked_until=NULL,last_error=#{error}, "
+    @Update("UPDATE experience_publish_event SET lease_token=NULL,locked_until=NULL,last_error=#{error}, "
             + "publish_state=CASE WHEN attempt_count>=#{max} THEN 'DEAD' ELSE 'PENDING' END, "
             + "next_attempt_at=CASE WHEN attempt_count>=#{max} THEN NULL ELSE TIMESTAMPADD(SECOND,#{delay},CURRENT_TIMESTAMP(3)) END "
-            + "WHERE id=#{id}")
-    int markPublishFailed(@Param("id") Long id, @Param("error") String error,
+            + "WHERE id=#{id} AND publish_state='PENDING' AND lease_token=#{token}")
+    int markPublishFailed(@Param("id") Long id, @Param("token") String token, @Param("error") String error,
                           @Param("max") int maxAttempts, @Param("delay") int delaySeconds);
 
     @Update("UPDATE experience_publish_event SET publish_state='PENDING',attempt_count=0,next_attempt_at=CURRENT_TIMESTAMP(3),"

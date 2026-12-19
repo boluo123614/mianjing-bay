@@ -15,4 +15,6 @@
     <include file="liquibase/changelog/006_experience_domain.xml" relativeToChangelogFile="false"/>
     <include file="liquibase/changelog/007_experience_search.xml" relativeToChangelogFile="false"/>
     <include file="liquibase/changelog/008_experience_subscription.xml" relativeToChangelogFile="false"/>
+    <include file="liquibase/changelog/009_active_login.xml" relativeToChangelogFile="false"/>
+    <include file="liquibase/changelog/010_publish_lease.xml" relativeToChangelogFile="false"/>
 </databaseChangeLog>

@@ -124,7 +124,8 @@ public class ExperienceNotificationRabbitService {
         if (!enabled) return 0;
         int done = 0;
         for (Long id : events.selectPending(Math.max(1, publisherBatchSize))) {
-            if (events.claim(id, 30) != 1) continue;
+            String token = java.util.UUID.randomUUID().toString();
+            if (events.claim(id, 30, token) != 1) continue;
             ExperiencePublishEventDO event = events.selectDetail(id);
             try {
                 Map<String, Object> payload = new LinkedHashMap<>();
@@ -134,33 +135,26 @@ public class ExperienceNotificationRabbitService {
                 payload.put("jobPositionId", event.getJobPositionId());
                 payload.put("authorId", event.getAuthorId());
                 payload.put("publishedAt", event.getPublishedAt() == null ? null : event.getPublishedAt().getTime());
-                publishConfirmed(objectMapper.writeValueAsString(payload));
-                events.markPublished(id);
-                done++;
+                publishConfirmed(exchange, ROUTING_KEY, MessageProperties.PERSISTENT_TEXT_PLAIN, objectMapper.writeValueAsBytes(payload));
+                done += events.markPublished(id, token);
             } catch (Exception failure) {
                 String message = errorText(failure);
                 int attempt = event.getAttemptCount() == null ? 1 : event.getAttemptCount();
                 int delay = (int) Math.max(1, Math.min(60, (pollMs / 1000) * (1L << Math.min(attempt, 5))));
-                events.markPublishFailed(id, message, Math.max(1, maxPublishAttempts), delay);
+                events.markPublishFailed(id, token, message, Math.max(1, maxPublishAttempts), delay);
                 log.warn("experience notification publish failed id={} attempt={} error={}", id, attempt, message);
             }
         }
         return done;
     }
 
-    private void publishConfirmed(String json) throws Exception {
-        try (Connection connection = connect(); Channel channel = connection.createChannel()) {
+    private void publishConfirmed(String destination, String key, AMQP.BasicProperties properties, byte[] body) throws Exception {
+        try (Channel channel = connect().createChannel()) {
             declareTopology(channel);
-            final AtomicReference<String> returned = new AtomicReference<>();
-            channel.addReturnListener(new ReturnListener() {
-                @Override public void handleReturn(int replyCode, String replyText, String exchangeName,
-                                                   String routingKey, AMQP.BasicProperties properties, byte[] body) {
-                    returned.set(replyCode + " " + replyText);
-                }
-            });
+            AtomicReference<String> returned = new AtomicReference<>();
+            channel.addReturnListener((code, text, ex, routing, props, data) -> returned.set(code + " " + text));
             channel.confirmSelect();
-            channel.basicPublish(exchange, ROUTING_KEY, true, MessageProperties.PERSISTENT_TEXT_PLAIN,
-                    json.getBytes(StandardCharsets.UTF_8));
+            channel.basicPublish(destination, key, true, properties, body);
             channel.waitForConfirmsOrDie(5000);
             if (returned.get() != null) throw new IOException("unroutable notification: " + returned.get());
         }
@@ -169,18 +163,17 @@ public class ExperienceNotificationRabbitService {
     public int consumeOnce() throws Exception {
         if (!enabled) return 0;
         int handled = 0;
-        try (Connection connection = connect(); Channel channel = connection.createChannel()) {
+        try (Channel channel = connect().createChannel()) {
             declareTopology(channel);
             channel.basicQos(10);
             GetResponse response;
-            while ((response = channel.basicGet(mainQueue, false)) != null) {
+            while (handled < 100 && (response = channel.basicGet(mainQueue, false)) != null) {
                 byte[] body = response.getBody();
                 long tag = response.getEnvelope().getDeliveryTag();
                 Map<String, Object> headers = response.getProps().getHeaders();
                 int retried = headerRetry(headers);
                 try {
                     handleEvent(body);
-                    channel.basicAck(tag, false);
                 } catch (Exception failure) {
                     String message = errorText(failure);
                     if (retried < maxConsumerRetries) {
@@ -188,14 +181,17 @@ public class ExperienceNotificationRabbitService {
                         next.put(RETRY_HEADER, retried + 1);
                         AMQP.BasicProperties props = new AMQP.BasicProperties.Builder()
                                 .contentType("application/json").deliveryMode(2).headers(next).build();
-                        channel.basicPublish("", retryQueue, props, body);
-                        channel.basicAck(tag, false);
+                        publishConfirmed("", retryQueue, props, body);
                         log.warn("experience notification delivery retry scheduled retry={} error={}", retried + 1, message);
                     } else {
                         channel.basicNack(tag, false, false);
                         log.error("experience notification moved to dead queue retries={} error={}", retried, message);
+                        handled++;
+                        continue;
                     }
                 }
+                // ACK 失败由 Broker 重投，不再额外复制到重试队列。
+                channel.basicAck(tag, false);
                 handled++;
             }
         }
@@ -220,8 +216,6 @@ public class ExperienceNotificationRabbitService {
                 || articleDao.listPublished(Collections.singletonList(articleId)).isEmpty()) {
             return;
         }
-        CompanyDO company = companyMapper.selectById(companyId);
-        JobPositionDO position = jobPositionMapper.selectById(positionId);
         String text = "你订阅的公司或岗位发布了新面经：《" + StringUtils.defaultString(article.getTitle()) + "》";
         long cursor = 0L;
         int batch = Math.max(1, subscriberBatchSize);
@@ -230,7 +224,7 @@ public class ExperienceNotificationRabbitService {
                     event.getPublishedAt() == null ? publishedAt : event.getPublishedAt(), cursor, batch);
             if (recipients.isEmpty()) break;
             for (Long userId : recipients) {
-                NotifyMsgDO msg = deliveryService.deliver(eventId, articleId, userId, authorId, text);
+                NotifyMsgDO msg = deliveryService.deliver(eventId, articleId, userId, authorId);
                 if (msg != null) {
                     try {
                         notifyService.notifyToUser(userId, NotifyTypeEnum.SYSTEM, text);
@@ -258,11 +252,11 @@ public class ExperienceNotificationRabbitService {
     public int replayDeadLetters() throws Exception {
         if (!enabled) return 0;
         int replayed = 0;
-        try (Connection connection = connect(); Channel channel = connection.createChannel()) {
+        try (Channel channel = connect().createChannel()) {
             declareTopology(channel);
             GetResponse response;
             while (replayed < 1000 && (response = channel.basicGet(deadQueue, false)) != null) {
-                channel.basicPublish(exchange, ROUTING_KEY, true, MessageProperties.PERSISTENT_TEXT_PLAIN,
+                publishConfirmed(exchange, ROUTING_KEY, MessageProperties.PERSISTENT_TEXT_PLAIN,
                         response.getBody());
                 channel.basicAck(response.getEnvelope().getDeliveryTag(), false);
                 replayed++;
@@ -278,7 +272,7 @@ public class ExperienceNotificationRabbitService {
         result.put("dead", events.countDead());
         result.put("published", events.countPublished());
         if (enabled) {
-            try (Connection connection = connect(); Channel channel = connection.createChannel()) {
+            try (Channel channel = connect().createChannel()) {
                 declareTopology(channel);
                 result.put("rabbitReachable", true);
                 result.put("mainQueueMessages", channel.messageCount(mainQueue));
@@ -294,13 +288,22 @@ public class ExperienceNotificationRabbitService {
         return result;
     }
 
-    private Connection connect() throws Exception {
+    private Connection sharedConnection;
+
+    @javax.annotation.PreDestroy
+    public synchronized void closeConnection() {
+        if (sharedConnection != null) sharedConnection.abort();
+    }
+
+    private synchronized Connection connect() throws Exception {
+        if (sharedConnection != null && sharedConnection.isOpen()) return sharedConnection;
         ConnectionFactory factory = new ConnectionFactory();
         factory.setHost(host); factory.setPort(port); factory.setUsername(username); factory.setPassword(password);
         factory.setVirtualHost(virtualhost);
         factory.setAutomaticRecoveryEnabled(false);
         factory.setConnectionTimeout(2000);
-        return factory.newConnection("mianjing-experience-notify");
+        sharedConnection = factory.newConnection("mianjing-experience-notify");
+        return sharedConnection;
     }
 
     private void declareTopology(Channel channel) throws IOException {

@@ -64,6 +64,11 @@ public class ExperienceRestController {
         return ResVo.ok(readService.search(req));
     }
 
+    @GetMapping(path = "companies")
+    public ResVo<List<mianjingbay.forum.api.model.vo.experience.CompanyDTO>> companies() {
+        return ResVo.ok(readService.directory());
+    }
+
     @GetMapping(path = "options")
     public ResVo<ExperienceOptionsDTO> options() {
         return ResVo.ok(readService.options());

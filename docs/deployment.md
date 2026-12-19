@@ -57,7 +57,7 @@ Get-FileHash 'mianjing-bay-web/target/mianjing-bay-web-0.0.1-SNAPSHOT.jar' -Algo
 2. 将新 JAR 放到版本目录，例如 `releases/<sha>/mianjing-bay.jar`；配置放运行环境，不写进版本目录。
 3. 停接新流量并等待旧实例优雅停止（`server.shutdown=graceful`），确保旧写实例、旧消费者和旧重建任务都退出后再启动唯一目标版本。HTTP 入口、ES 索引同步和通知消费者需要明确同一发布批次。
 4. 启动 `java -Dspring.devtools.restart.enabled=false -jar <release>/mianjing-bay.jar`。开发配置优先使用端口环境/参数；生产必须显式确认 `server.port`、`env.name` 和配置 profile，不依赖 dev 自动换端口。
-5. 检查启动日志只出现预期的 56 个 Liquibase changeset、健康端口只绑本机管理地址、公开页与登录可用、数据库/Redis 连接正常，再逐步放流量。记录验证时间和部署 SHA。
+5. 检查启动日志只出现预期的 58 个 Liquibase changeset、健康端口只绑本机管理地址、公开页与登录可用、数据库/Redis 连接正常，再逐步放流量。记录验证时间和部署 SHA。
 
 回退原则：
 
@@ -83,7 +83,7 @@ Get-FileHash 'mianjing-bay-web/target/mianjing-bay-web-0.0.1-SNAPSHOT.jar' -Algo
 
 ## 5. 验证入口和本轮证据
 
-`scripts/verify-deployment.py` 使用构建后的可执行 JAR，在全新临时 MySQL 和 Redis 上启动，检查空库 56 个迁移、公开页面、读取数据库数据、执行带 `--single-transaction --routines --triggers --set-gtid-purged=OFF --no-tablespaces` 的备份，制造变更后停止应用、重建空 schema 并恢复备份，再启动 JAR 确认迁移与数据恢复并正常服务。实际 **7/7 通过**，所有由脚本启动的进程已停止。
+`scripts/verify-deployment.py` 使用构建后的可执行 JAR，在全新临时 MySQL 和 Redis 上启动，检查空库 58 个迁移、公开页面、读取数据库数据、执行带 `--single-transaction --routines --triggers --set-gtid-purged=OFF --no-tablespaces` 的备份，制造变更后停止应用、重建空 schema 并恢复备份，再启动 JAR 确认迁移与数据恢复并正常服务。实际 **7/7 通过**，所有由脚本启动的进程已停止。
 
 各子系统可分别复跑（详见对应文档）：
 
@@ -104,4 +104,4 @@ python -X utf8 scripts/verify-deployment.py
 - 本阶段没有真实生产或公网部署，没有生产迁移、DNS/TLS、反向代理、监控告警、备份异地复制和容量测试结果。
 - 本阶段实际演练的是同版本 JAR 启动、停止、数据库备份恢复后重启；没有执行“上一提交 JAR 在新 schema 上运行”的二进制版本回退，因此上线前仍需在预发环境做一次真实上一版本回退演练并记录结果。
 - 真实企业微信/微信支付/云视频、远端 CI 状态和真实在线 WebSocket 消息帧未在本阶段重新验证；在线订阅消息帧随后由阶段 6 的真实 Chrome 验收补齐，见 [浏览器验收](stage6/browser-acceptance.md)。
-- 账号安全升级仍是对外开放注册前的独立前置，当前阶段未改变密码哈希、登录名唯一约束或授权模型。
+- 部署前阅读[账号迁移和回退说明](stage6/final-review.md)。已升级的密码无法由旧程序验证。

@@ -130,7 +130,7 @@ public class LoginServiceImpl implements LoginService {
             throw ExceptionUtil.of(StatusEnum.USER_NOT_EXISTS, "userName=" + username);
         }
 
-        if (!userPwdEncoder.match(password, user.getPassword())) {
+        if (!verifyPassword(user, password)) {
             UserSessionHelper.SessionDeviceMeta sessionMeta = buildCurrentSessionMeta();
             sessionMeta.setUserId(user.getId());
             loginAuditService.recordLoginFail(username, LoginTypeEnum.USER_PWD.getType(), "密码错误", sessionMeta);
@@ -178,7 +178,7 @@ public class LoginServiceImpl implements LoginService {
         // 3. 尝试使用用户名进行登录，若成功，则依然走绑定流程
         UserDO user = userDao.getUserByUserName(loginReq.getUsername());
         if (user != null) {
-            if (!userPwdEncoder.match(loginReq.getPassword(), user.getPassword())) {
+            if (!verifyPassword(user, loginReq.getPassword())) {
                 // 3.1 用户名已经存在
                 throw ExceptionUtil.of(StatusEnum.USER_LOGIN_NAME_REPEAT, loginReq.getUsername());
             }
@@ -196,6 +196,19 @@ public class LoginServiceImpl implements LoginService {
         return userSessionHelper.genSession(userId, loginReq.getUsername(), loginType);
     }
 
+
+    private boolean verifyPassword(UserDO user, String password) {
+        String stored = user.getPassword();
+        if (userPwdEncoder.disabledDefault(user, password) || !userPwdEncoder.match(password, stored)) {
+            return false;
+        }
+        if (!userPwdEncoder.legacy(stored)) return true;
+        if (userDao.upgradePassword(user.getId(), stored, userPwdEncoder.encPwd(password))) return true;
+        // 另一个登录线程可能已完成升级，也可能有人刚改过密码。
+        UserDO current = userDao.getUserByUserId(user.getId());
+        return current != null && Integer.valueOf(0).equals(current.getDeleted())
+                && !userPwdEncoder.legacy(current.getPassword()) && userPwdEncoder.match(password, current.getPassword());
+    }
 
     private String registerOrdinaryUser(UserPwdLoginReq request) {
         ReqInfoContext.ReqInfo reqInfo = ReqInfoContext.getReqInfo();
@@ -248,8 +261,7 @@ public class LoginServiceImpl implements LoginService {
                     .setStarNumber(req.getStarNumber())
                     // 使用知识星球的starNumber作为登录用户名，前缀为zsq_
                     .setUsername("zsxq_" + req.getStarNumber())
-                    // 系统随机生成密码
-                    .setPassword("zsxqp_" + req.getStarNumber())
+                    // 第三方授权不自动开通密码登录。
                     // 使用知识星球的用户作为当前用户
                     .setDisplayName(StringUtils.isBlank(req.getDisplayName()) ? req.getUsername() : req.getDisplayName())
                     // 用户头像

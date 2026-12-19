@@ -21,7 +21,7 @@ public class ExperienceNotificationDeliveryService {
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW, rollbackFor = Exception.class)
-    public NotifyMsgDO deliver(Long eventId, Long articleId, Long userId, Long authorId, String message) {
+    public NotifyMsgDO deliver(Long eventId, Long articleId, Long userId, Long authorId) {
         if (deliveries.insertIgnore(eventId, articleId, userId) == 0) {
             return null;
         }
@@ -29,7 +29,7 @@ public class ExperienceNotificationDeliveryService {
         NotifyMsgDO msg = new NotifyMsgDO().setRelatedId(articleId)
                 .setNotifyUserId(userId).setOperateUserId(authorId)
                 .setType(NotifyTypeEnum.SYSTEM.getType())
-                .setState(NotifyStatEnum.UNREAD.getStat()).setMsg(message);
+                .setState(NotifyStatEnum.UNREAD.getStat()).setMsg("你订阅的公司或岗位发布了新面经");
         if (!notifyMsgDao.save(msg) || msg.getId() == null) {
             throw new IllegalStateException("could not persist subscription notification");
         }

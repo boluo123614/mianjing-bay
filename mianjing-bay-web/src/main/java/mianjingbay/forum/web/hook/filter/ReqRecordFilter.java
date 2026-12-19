@@ -32,7 +32,6 @@ import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.net.URL;
-import java.net.URLDecoder;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -222,23 +221,8 @@ public class ReqRecordFilter implements Filter {
         if (RegistrationRequest.matches(request)) {
             REQ_LOG.info("uri={} traceId={} cost={}", RegistrationRequest.PATH, MdcUtil.getTraceId(), costTime);
         } else {
-            StringBuilder msg = new StringBuilder();
-            msg.append("method=").append(request.getMethod()).append("; ");
-            if (StringUtils.isNotBlank(req.getReferer())) {
-                msg.append("referer=").append(URLDecoder.decode(req.getReferer())).append("; ");
-            }
-            msg.append("remoteIp=").append(req.getClientIp());
-            msg.append("; agent=").append(req.getUserAgent());
-            if (req.getUserId() != null) {
-                msg.append("; user=").append(req.getUserId());
-            }
-            msg.append("; uri=").append(request.getRequestURI());
-            if (StringUtils.isNotBlank(request.getQueryString())) {
-                msg.append('?').append(URLDecoder.decode(request.getQueryString()));
-            }
-            msg.append("; payload=").append(req.getPayload());
-            msg.append("; cost=").append(costTime);
-            REQ_LOG.info("{}", msg);
+            REQ_LOG.info("method={} uri={} traceId={} cost={}", request.getMethod(),
+                    requestPathForLog(request), MdcUtil.getTraceId(), costTime);
         }
 
         recordRequestCountAsync(req.getClientIp());
@@ -249,7 +233,7 @@ public class ReqRecordFilter implements Filter {
             try {
                 SpringUtil.getBean(SitemapService.class).saveVisitInfo(reqInfo.getClientIp(), reqInfo.getPath());
             } catch (Throwable e) {
-                log.warn("record visit stat failed, ip={}, path={}", reqInfo.getClientIp(), reqInfo.getPath(), e);
+                log.warn("record visit stat failed: {}", e.getClass().getSimpleName());
             }
         });
     }
@@ -259,7 +243,7 @@ public class ReqRecordFilter implements Filter {
             try {
                 statisticsSettingService.saveRequestCount(clientIp);
             } catch (Throwable e) {
-                log.warn("record request count failed, ip={}", clientIp, e);
+                log.warn("record request count failed: {}", e.getClass().getSimpleName());
             }
         });
     }
@@ -286,7 +270,6 @@ public class ReqRecordFilter implements Filter {
         }
 
         BodyReaderHttpServletRequestWrapper requestWrapper = new BodyReaderHttpServletRequestWrapper(request);
-        reqInfo.setPayload(requestWrapper.getBodyString());
         return requestWrapper;
     }
 

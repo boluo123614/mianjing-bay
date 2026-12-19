@@ -108,3 +108,6 @@ application-secrets.yaml
 /deploy.sh
 /deploy-vod-cert.sh
 /sync-static-to-oss.sh
+
+# Python verification scripts
+__pycache__/

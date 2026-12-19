@@ -6,137 +6,45 @@
 <link rel="stylesheet" href="/css/views/experience.css"/>
 <body id="body">
 <div th:replace="components/layout/navbar :: navbar"></div>
-<main class="mj-exp-page">
-  <section class="mj-exp-hero">
-    <div>
-      <h1>面经库</h1>
-      <p>按公司、岗位、批次和面试轮次，找到一次真实的应聘经历。</p>
-    </div>
-    <div class="mj-exp-actions">
-      <a class="mj-exp-btn" href="/article/experience/search">全文搜索</a>
-      <a class="mj-exp-btn" href="/article/experience/mine">我的面经</a>
-      <a class="mj-exp-btn mj-exp-btn-primary" href="/article/experience/edit">写面经</a>
-    </div>
-  </section>
-
-  <section class="mj-exp-panel">
-    <form id="filterForm">
-      <div class="mj-exp-filter-grid">
+<main class="bay-shell" id="bayLibrary">
+  <div class="bay-line"><h1>面经库</h1><div class="bay-links">
+    <a href="/article/experience/companies">公司库</a>
+    <a th:if="${global.isLogin}" href="/article/experience/mine">我的面经</a>
+    <a th:if="${global.isLogin}" href="/article/experience/subscriptions">我的订阅</a>
+  </div></div>
+  <form id="filterForm" class="bay-box">
+    <div class="bay-search"><input id="keyword" type="search" placeholder="搜索公司、岗位或面试题" aria-label="关键词" maxlength="100"/><button type="submit">搜索</button></div>
+    <div class="bay-fields">
         <div class="mj-exp-field"><label for="companyId">公司</label><select id="companyId" name="companyId"><option value="">全部公司</option></select></div>
         <div class="mj-exp-field"><label for="jobPositionId">岗位</label><select id="jobPositionId" name="jobPositionId"><option value="">全部岗位</option></select></div>
         <div class="mj-exp-field"><label for="recruitType">招聘类型</label><select id="recruitType" name="recruitType"><option value="">不限</option></select></div>
+        <div class="mj-exp-field"><label for="overallResult">整体结果</label><select id="overallResult" name="overallResult"><option value="">不限</option></select></div>
+    </div>
+    <details id="advanced">
+      <summary>更多筛选 · 批次、难度、轮次</summary>
+      <div class="bay-fields">
         <div class="mj-exp-field"><label for="batchYear">批次年份</label><input id="batchYear" name="batchYear" type="number" min="2000" max="2100" placeholder="例如 2027"/></div>
         <div class="mj-exp-field"><label for="season">春秋批次</label><select id="season" name="season"><option value="">不限</option></select></div>
-        <div class="mj-exp-field"><label for="overallResult">整体结果</label><select id="overallResult" name="overallResult"><option value="">不限</option></select></div>
         <div class="mj-exp-field"><label for="difficulty">难度</label><select id="difficulty" name="difficulty"><option value="">不限</option><option value="1">1 · 很基础</option><option value="2">2 · 较基础</option><option value="3">3 · 中等</option><option value="4">4 · 较难</option><option value="5">5 · 很难</option></select></div>
         <div class="mj-exp-field"><label for="roundStage">面试轮次</label><select id="roundStage" name="roundStage"><option value="">不限轮次</option></select></div>
         <div class="mj-exp-field"><label for="roundOrder">阶段内第几轮</label><input id="roundOrder" name="roundOrder" type="number" min="1" max="20" placeholder="例如 2 表示二面"/></div>
         <div class="mj-exp-field"><label for="roundResult">本轮结果</label><select id="roundResult" name="roundResult"><option value="">不限</option></select></div>
       </div>
-      <div class="mj-exp-toolbar">
-        <p class="mj-exp-help">选择阶段后填写阶段内序号；例如“技术面 + 2”就是技术二面。更改条件后请重新查询。</p>
-        <div class="mj-exp-actions">
-          <button type="button" class="mj-exp-btn" id="resetFilter">重置</button>
-          <button type="submit" class="mj-exp-btn mj-exp-btn-primary">查询面经</button>
-        </div>
-      </div>
-    </form>
-  </section>
-
-  <div class="mj-exp-toolbar">
-    <div class="mj-exp-summary" id="resultSummary">正在加载面经…</div>
+      <p class="mj-exp-help">例如选择「技术面」并填写第 2 轮，即可查找技术二面。</p>
+    </details>
+    <div class="bay-line"><div id="chosen" class="bay-links"></div>
+      <div class="bay-links"><button type="button" class="bay-reset" id="resetFilter">清空</button><button class="bay-action" type="submit">应用筛选</button></div>
+    </div>
+  </form>
+  <div id="searchNotice" role="alert"></div>
+  <div class="bay-line"><strong id="resultSummary" role="status">正在加载面经…</strong>
+    <details id="facets" hidden><summary>结果分布</summary><div id="searchAggregations"></div></details>
   </div>
   <section id="experienceList" class="mj-exp-list" aria-live="polite"></section>
   <div class="mj-exp-load"><button type="button" id="loadMore" class="mj-exp-btn" style="display:none">加载更多</button></div>
   <div th:replace="components/layout/footer :: footer"></div>
 </main>
 <script src="/js/biz/experience.js"></script>
-<script>
-  ;(function ($, UI) {
-    "use strict";
-    var cursor = null;
-    var loading = false;
-    var fields = ["companyId", "jobPositionId", "recruitType", "batchYear", "season",
-      "overallResult", "difficulty", "roundStage", "roundOrder", "roundResult"];
-
-    function value(id) { return $.trim($("#" + id).val() || ""); }
-    function resetCursor() { cursor = null; $("#experienceList").empty(); }
-    function renderCard(item) {
-      var card = document.createElement("article");
-      card.className = "mj-exp-card";
-      var heading = UI.appendText(card, "h3", "", "");
-      var link = document.createElement("a");
-      link.href = item.urlSlug ? "/" + encodeURIComponent(item.urlSlug) : "/article/detail/" + item.articleId;
-      link.textContent = item.title || "未命名面经";
-      heading.appendChild(link);
-
-      var chips = UI.appendText(card, "div", "mj-exp-chips", "");
-      UI.chip(chips, item.companyName || "公司未填写");
-      UI.chip(chips, item.jobPositionName || "岗位未填写");
-      UI.chip(chips, item.recruitTypeLabel || "");
-      UI.chip(chips, item.batchYear ? item.batchYear + " " + (item.seasonLabel || "") : "");
-      UI.chip(chips, item.overallResultLabel ? "结果：" + item.overallResultLabel : "");
-      UI.chip(chips, item.difficulty ? "难度 " + item.difficulty : "");
-
-      var rounds = UI.appendText(card, "div", "mj-exp-chips", "");
-      (item.rounds || []).forEach(function (round) {
-        var text = round.roundLabel || round.stageLabel || round.stageCode;
-        if (round.roundResultLabel) text += " · " + round.roundResultLabel;
-        UI.chip(rounds, text);
-      });
-      (item.tags || []).forEach(function (tag) { UI.chip(rounds, "#" + tag.tag); });
-
-      var meta = "作者：" + (item.authorName || "面经湾用户");
-      if (item.firstPublishedAt) meta += " · 首次上线：" + UI.dateTime(item.firstPublishedAt);
-      UI.appendText(card, "div", "mj-exp-card-meta", meta);
-      if (item.summary) UI.appendText(card, "p", "mj-exp-summary-text", item.summary);
-      $("#experienceList").append(card);
-    }
-    function load(reset) {
-      if (loading) return;
-      if (reset) resetCursor();
-      var params = { size: 20 };
-      fields.forEach(function (id) {
-        var v = value(id);
-        if (v !== "") params[id] = v;
-      });
-      if (!reset && cursor) params.cursor = cursor;
-      loading = true;
-      $("#loadMore").prop("disabled", true).text("加载中…");
-      UI.get("/article/experience/api/list", params).done(function (page) {
-        $("#resultSummary").text("共 " + page.total + " 条面经" + (Object.keys(params).length > 2 ? "符合当前条件" : ""));
-        (page.list || []).forEach(renderCard);
-        cursor = page.nextCursor || null;
-        if (!page.list || page.list.length === 0) {
-          if (reset) UI.appendText($("#experienceList")[0], "div", "mj-exp-empty", "没有找到符合条件的面经，试试放宽筛选条件。");
-        }
-        $("#loadMore").toggle(Boolean(page.hasMore && cursor)).text("加载更多");
-      }).fail(function (failure) {
-        if (reset) $("#resultSummary").text("加载失败：" + failure.message);
-      }).always(function () {
-        loading = false;
-        $("#loadMore").prop("disabled", false);
-      });
-    }
-
-    $(function () {
-      UI.get("/article/experience/api/options").done(function (options) {
-        UI.fillSelect("companyId", options.companies || [], "全部公司");
-        UI.fillSelect("jobPositionId", options.positions || [], "全部岗位");
-        UI.fillSelect("recruitType", options.recruitTypes || [], "不限");
-        UI.fillSelect("season", options.seasons || [], "不限");
-        UI.fillSelect("overallResult", options.results || [], "不限");
-        UI.fillSelect("roundStage", options.stages || [], "不限轮次");
-        UI.fillSelect("roundResult", options.results || [], "不限");
-      }).always(function () { load(true); });
-      $("#filterForm").on("submit", function (event) { event.preventDefault(); load(true); });
-      $("#resetFilter").on("click", function () {
-        fields.forEach(function (id) { $("#" + id).val(""); });
-        load(true);
-      });
-      $("#loadMore").on("click", function () { load(false); });
-    });
-  })(jQuery, window.ExperienceUI);
-</script>
+<script src="/js/biz/experience-search.js"></script>
 </body>
 </html>

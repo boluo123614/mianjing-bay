@@ -15,6 +15,10 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
+import javax.sql.DataSource;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.LinkedHashMap;
@@ -40,6 +44,7 @@ public class ExperienceSearchIndexService {
     private final ExperienceSearchIndexHistoryMapper history;
     private final ExperienceMetaMapper metaMapper;
     private final ExperienceSearchDocumentBuilder documentBuilder;
+    private final DataSource dataSource;
 
     @Value("${mianjing-bay.experience-search.batch-size:50}")
     private int batchSize;
@@ -50,7 +55,8 @@ public class ExperienceSearchIndexService {
 
     public ExperienceSearchIndexService(ExperienceSearchEsGateway gateway, ExperienceSearchOutboxMapper outbox,
                                         ExperienceSearchIndexHistoryMapper history, ExperienceMetaMapper metaMapper,
-                                        ExperienceSearchDocumentBuilder documentBuilder) {
+                                        ExperienceSearchDocumentBuilder documentBuilder, DataSource dataSource) {
+        this.dataSource = dataSource;
         this.gateway = gateway;
         this.outbox = outbox;
         this.history = history;
@@ -68,8 +74,28 @@ public class ExperienceSearchIndexService {
         }
     }
 
-    /** Claims and processes at most one batch. Safe to run on multiple application instances. */
-    public synchronized int processPending() {
+    // 在独立连接上持有会话级锁。业务写入仍可提交，未消费事件在切换后交给新索引。
+    private <T> T exclusive(java.util.concurrent.Callable<T> action) throws Exception {
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement lock = conn.prepareStatement("SELECT GET_LOCK(CONCAT('bay:',LEFT(SHA2(DATABASE(),256),48)), 2)");
+             PreparedStatement release = conn.prepareStatement("SELECT RELEASE_LOCK(CONCAT('bay:',LEFT(SHA2(DATABASE(),256),48)))")) {
+            try (ResultSet rs = lock.executeQuery()) {
+                if (!rs.next() || rs.getInt(1) != 1) throw invalid("索引正在更新，请稍后重试");
+            }
+            try {
+                return action.call();
+            } finally {
+                release.execute();
+            }
+        }
+    }
+
+    public synchronized int processPending() throws Exception {
+        if (outbox.countPending() == 0) return 0;
+        return exclusive(this::drainBatch);
+    }
+
+    private int drainBatch() {
         List<Long> candidates = outbox.selectCandidateIds(Math.max(1, batchSize));
         int processed = 0;
         for (Long id : candidates) {
@@ -131,8 +157,12 @@ public class ExperienceSearchIndexService {
         return indexName;
     }
 
-    /** Builds a fresh index, catches up the retained Outbox, swaps the read alias and re-delivers the tail. */
+    /** Rebuilds from business rows, swaps the alias, then drains pending changes. */
     public synchronized Map<String, Object> rebuild() throws Exception {
+        return exclusive(this::rebuildLocked);
+    }
+
+    private Map<String, Object> rebuildLocked() throws Exception {
         requireAvailable();
         long startId = outbox.maxId();
         String previous = gateway.activeIndex();
@@ -143,18 +173,8 @@ public class ExperienceSearchIndexService {
         int docCount = 0;
         try {
             gateway.createIndex(indexName);
-            List<ExperienceMetaDO> all = metaMapper.selectList(Wrappers.<ExperienceMetaDO>lambdaQuery()
-                    .orderByAsc(ExperienceMetaDO::getArticleId));
-            for (ExperienceMetaDO meta : all) {
-                ExperienceSearchDocument document = documentBuilder.build(meta.getArticleId());
-                if (document == null) {
-                    document = documentBuilder.hidden(meta.getArticleId(), meta.getVersion());
-                }
-                gateway.index(indexName, document);
-                docCount++;
-            }
-            gateway.refresh(indexName);
-            long cursor = replayToTarget(indexName, startId);
+            docCount = reconcile(indexName);
+            long cursor = startId;
             gateway.refresh(indexName);
             gateway.swapAlias(indexName, previous);
             swapped = true;
@@ -171,11 +191,8 @@ public class ExperienceSearchIndexService {
                     history.updateById(old);
                 }
             }
-            // Any event from this rebuild window may have been marked done against the old index.
-            outbox.resetAfter(startId);
+            // Writes during reconciliation remain pending until this worker releases the lock.
             drainQuietly();
-            row.setBuiltThroughOutboxId(Math.max(cursor, outbox.maxId()));
-            history.updateById(row);
             Map<String, Object> result = new LinkedHashMap<>();
             result.put("index", indexName);
             result.put("previousIndex", previous);
@@ -184,7 +201,7 @@ public class ExperienceSearchIndexService {
             result.put("startOutboxId", startId);
             return result;
         } catch (Exception failure) {
-            if (!swapped) {
+            if (!swapped && !indexName.equals(gateway.activeIndex())) {
                 gateway.deleteIndex(indexName);
                 row.setState(FAILED);
                 row.setLastError(errorText(failure));
@@ -194,8 +211,12 @@ public class ExperienceSearchIndexService {
         }
     }
 
-    /** Replays retained events after a target generation's watermark, swaps, then re-delivers the tail. */
+    /** Reconciles the standby generation against business rows before switching. */
     public synchronized Map<String, Object> rollback(String targetIndex) throws Exception {
+        return exclusive(() -> rollbackLocked(targetIndex));
+    }
+
+    private Map<String, Object> rollbackLocked(String targetIndex) throws Exception {
         requireAvailable();
         if (StringUtils.isBlank(targetIndex) || !targetIndex.startsWith(gateway.getIndexPrefix() + "_")
                 || !gateway.indexExists(targetIndex)) {
@@ -209,8 +230,8 @@ public class ExperienceSearchIndexService {
         if (row == null || FAILED.equals(row.getState()) || BUILDING.equals(row.getState())) {
             throw invalid("目标索引尚未完成构建，不能回切");
         }
-        long watermark = row.getBuiltThroughOutboxId() == null ? 0L : row.getBuiltThroughOutboxId();
-        long cursor = replayToTarget(targetIndex, watermark);
+        long cursor = outbox.maxId();
+        row.setDocCount(reconcile(targetIndex));
         gateway.refresh(targetIndex);
         gateway.swapAlias(targetIndex, current);
         ExperienceSearchIndexHistoryDO old = current == null ? null : history.selectById(current);
@@ -222,10 +243,7 @@ public class ExperienceSearchIndexService {
         row.setBuiltThroughOutboxId(cursor);
         row.setActivatedAt(new Date());
         history.updateById(row);
-        outbox.resetAfter(watermark);
         drainQuietly();
-        row.setBuiltThroughOutboxId(Math.max(cursor, outbox.maxId()));
-        history.updateById(row);
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("index", targetIndex);
         result.put("previousIndex", current);
@@ -233,29 +251,30 @@ public class ExperienceSearchIndexService {
         return result;
     }
 
-    private long replayToTarget(String targetIndex, long afterId) throws Exception {
-        long cursor = afterId;
-        int guard = 0;
-        while (guard++ < 10000) {
-            List<ExperienceSearchOutboxDO> events = outbox.selectAfter(cursor, 200);
-            if (events.isEmpty()) break;
-            for (ExperienceSearchOutboxDO event : events) {
-                ExperienceSearchDocument document = documentBuilder.build(event.getArticleId());
-                if (document == null) {
-                    document = documentBuilder.hidden(event.getArticleId(), event.getBusinessVersion());
-                }
-                gateway.index(targetIndex, document);
-                cursor = Math.max(cursor, event.getId());
+    // 回切也按业务主键重读，不能把自增事件 ID 当成事务提交顺序。
+    private int reconcile(String target) throws Exception {
+        long last = 0;
+        int count = 0;
+        while (true) {
+            List<ExperienceMetaDO> rows = metaMapper.selectList(Wrappers.<ExperienceMetaDO>lambdaQuery()
+                    .gt(ExperienceMetaDO::getArticleId, last).orderByAsc(ExperienceMetaDO::getArticleId).last("LIMIT 100"));
+            if (rows.isEmpty()) return count;
+            List<ExperienceSearchDocument> batch = new ArrayList<>();
+            for (ExperienceMetaDO row : rows) {
+                last = row.getArticleId();
+                ExperienceSearchDocument doc = documentBuilder.build(last);
+                batch.add(doc == null ? documentBuilder.hidden(last, row.getVersion()) : doc);
             }
+            gateway.bulk(target, batch);
+            count += batch.size();
         }
-        return cursor;
     }
 
     private void drainQuietly() {
         try {
             int guard = 0;
             while (outbox.countPending() > 0 && guard++ < 100) {
-                if (processPending() == 0) break;
+                if (drainBatch() == 0) break;
             }
         } catch (Exception failure) {
             log.warn("experience search tail will be retried by outbox worker: {}", failure.getMessage());
@@ -265,7 +284,7 @@ public class ExperienceSearchIndexService {
     public synchronized Map<String, Object> retryFailed(Long id) throws Exception {
         requireAvailable();
         int reset = id == null ? outbox.retryAllFailed() : outbox.retryFailedById(id);
-        drainQuietly();
+        exclusive(() -> { drainQuietly(); return null; });
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("retried", reset);
         result.put("pending", outbox.countPending());

@@ -71,6 +71,8 @@ class ExperienceWriteServiceTest {
         CompanyDO company = new CompanyDO();
         company.setId(11L);
         company.setEnabled(1);
+        when(metaMapper.activeCategory(1L)).thenReturn(1L);
+        when(metaMapper.activeTags(Collections.singleton(2L))).thenReturn(Collections.singletonList(2L));
         when(companyMapper.selectById(11L)).thenReturn(company);
         JobPositionDO job = new JobPositionDO();
         job.setId(22L);
@@ -171,6 +173,17 @@ class ExperienceWriteServiceTest {
         assertTrue(exception.getStatus().getCode() == StatusEnum.FORBID_ERROR_MIXED.getCode());
         verify(articleWriteService, never()).saveExperienceArticle(any(), any());
         verifyNoInteractions(metaMapper, roundMapper);
+    }
+
+    @Test
+    void missingDictionaryCannotReachArticleOrEvents() {
+        ExperiencePostReq req = request("post");
+        req.setCategoryId(999L);
+        assertThrows(ForumException.class, () -> service.save(req, 7L));
+        req.setCategoryId(1L);
+        req.setTagIds(new HashSet<>(Collections.singleton(999L)));
+        assertThrows(ForumException.class, () -> service.save(req, 7L));
+        verifyNoInteractions(articleWriteService, outboxService, publishEventService);
     }
 
     private ExperiencePostReq request(String action) {

@@ -51,7 +51,7 @@ public class UserTransferServiceImpl implements UserTransferService {
             throw ExceptionUtil.of(StatusEnum.USER_NOT_EXISTS, "userName=" + uname);
         }
 
-        if (!userPwdEncoder.match(pwd, user.getPassword())) {
+        if (userPwdEncoder.disabledDefault(user, pwd) || !userPwdEncoder.match(pwd, user.getPassword())) {
             throw ExceptionUtil.of(StatusEnum.USER_PWD_ERROR);
         }
 

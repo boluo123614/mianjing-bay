@@ -74,7 +74,12 @@ public class AuthInChannelInterceptor implements ChannelInterceptor {
 //        ChannelInterceptor.super.postSend(message, channel, sent);
 
 
+        if (!sent) return;
         final StompHeaderAccessor accessor = StompHeaderAccessor.wrap(message);
+        if (accessor.getCommand() == StompCommand.DISCONNECT) {
+            SpringUtil.getBean(NotifyService.class).notifyChannelMaintain(accessor);
+            return;
+        }
         String destination = accessor.getDestination();
         if (accessor.getUser() == null || StringUtils.isBlank(destination) || accessor.getCommand() == null) {
             ChannelInterceptor.super.postSend(message, channel, sent);

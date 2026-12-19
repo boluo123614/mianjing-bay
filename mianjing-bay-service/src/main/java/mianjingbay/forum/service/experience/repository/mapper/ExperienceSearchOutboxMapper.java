@@ -13,6 +13,18 @@ public interface ExperienceSearchOutboxMapper extends BaseMapper<ExperienceSearc
     @Insert("INSERT INTO experience_search_outbox(article_id, business_version) VALUES (#{articleId}, #{businessVersion})")
     int insertEvent(@Param("articleId") Long articleId, @Param("businessVersion") Long businessVersion);
 
+    // 字典改名不修改作者的编辑版本。重新激活当前版本，并撤销旧文档的领取状态。
+    String REFRESH = " ON DUPLICATE KEY UPDATE processed_at=NULL,attempt_count=0,last_error=NULL,"
+            + "locked_until=NULL,next_attempt_at=CURRENT_TIMESTAMP(3)";
+
+    @Insert("INSERT INTO experience_search_outbox(article_id,business_version) "
+            + "SELECT article_id,version FROM experience_meta WHERE company_id=#{id}" + REFRESH)
+    int refreshCompany(@Param("id") Long id);
+
+    @Insert("INSERT INTO experience_search_outbox(article_id,business_version) "
+            + "SELECT article_id,version FROM experience_meta WHERE job_position_id=#{id}" + REFRESH)
+    int refreshJobPosition(@Param("id") Long id);
+
     @Select("SELECT id FROM experience_search_outbox WHERE processed_at IS NULL AND next_attempt_at IS NOT NULL "
             + "AND next_attempt_at <= CURRENT_TIMESTAMP(3) AND (locked_until IS NULL OR locked_until < CURRENT_TIMESTAMP(3)) "
             + "ORDER BY id LIMIT #{limit}")
@@ -25,12 +37,12 @@ public interface ExperienceSearchOutboxMapper extends BaseMapper<ExperienceSearc
     int claim(@Param("id") Long id, @Param("leaseSeconds") int leaseSeconds);
 
     @Update("UPDATE experience_search_outbox SET processed_at = CURRENT_TIMESTAMP(3), locked_until = NULL, last_error = NULL "
-            + "WHERE id = #{id}")
+            + "WHERE id = #{id} AND locked_until IS NOT NULL")
     int markDone(@Param("id") Long id);
 
     @Update("UPDATE experience_search_outbox SET locked_until = NULL, last_error = #{error}, "
             + "next_attempt_at = CASE WHEN attempt_count >= #{maxAttempts} THEN NULL "
-            + "ELSE TIMESTAMPADD(SECOND, #{delaySeconds}, CURRENT_TIMESTAMP(3)) END WHERE id = #{id}")
+            + "ELSE TIMESTAMPADD(SECOND, #{delaySeconds}, CURRENT_TIMESTAMP(3)) END WHERE id = #{id} AND locked_until IS NOT NULL")
     int markFailed(@Param("id") Long id, @Param("error") String error,
                    @Param("maxAttempts") int maxAttempts, @Param("delaySeconds") int delaySeconds);
 
@@ -41,10 +53,6 @@ public interface ExperienceSearchOutboxMapper extends BaseMapper<ExperienceSearc
     @Update("UPDATE experience_search_outbox SET next_attempt_at = CURRENT_TIMESTAMP(3), attempt_count = 0, locked_until = NULL "
             + "WHERE id = #{id} AND processed_at IS NULL AND next_attempt_at IS NULL")
     int retryFailedById(@Param("id") Long id);
-
-    @Update("UPDATE experience_search_outbox SET processed_at = NULL, attempt_count = 0, "
-            + "next_attempt_at = CURRENT_TIMESTAMP(3), locked_until = NULL, last_error = NULL WHERE id > #{lastId}")
-    int resetAfter(@Param("lastId") long lastId);
 
     @Select("SELECT COALESCE(MAX(id), 0) FROM experience_search_outbox")
     long maxId();
@@ -57,12 +65,6 @@ public interface ExperienceSearchOutboxMapper extends BaseMapper<ExperienceSearc
 
     @Select("SELECT COUNT(*) FROM experience_search_outbox")
     long countAll();
-
-    @Select("SELECT id, article_id AS articleId, business_version AS businessVersion, processed_at AS processedAt, "
-            + "attempt_count AS attemptCount, next_attempt_at AS nextAttemptAt, locked_until AS lockedUntil, "
-            + "last_error AS lastError, created_at AS createdAt FROM experience_search_outbox "
-            + "WHERE id > #{afterId} ORDER BY id LIMIT #{limit}")
-    List<ExperienceSearchOutboxDO> selectAfter(@Param("afterId") long afterId, @Param("limit") int limit);
 
     @Select("SELECT id, article_id AS articleId, business_version AS businessVersion, processed_at AS processedAt, "
             + "attempt_count AS attemptCount, next_attempt_at AS nextAttemptAt, locked_until AS lockedUntil, "

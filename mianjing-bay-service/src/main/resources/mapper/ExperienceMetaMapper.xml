@@ -76,6 +76,18 @@
         LIMIT #{limit}
     </select>
 
+    <select id="directory" resultType="mianjingbay.forum.api.model.vo.experience.CompanyDTO">
+        SELECT c.id, c.company_name AS name, c.enabled, COALESCE(stats.total, 0) AS experienceCount
+        FROM company c LEFT JOIN (
+            SELECT em.company_id, COUNT(*) AS total FROM experience_meta em
+            INNER JOIN article a ON a.id = em.article_id
+            <include refid="publicWhere"/>
+            GROUP BY em.company_id
+        ) stats ON stats.company_id = c.id
+        WHERE c.enabled = 1
+        ORDER BY experienceCount DESC, c.company_name ASC, c.id
+    </select>
+
     <select id="countPublic" resultType="long">
         SELECT COUNT(*)
         FROM experience_meta em

@@ -108,7 +108,7 @@ public class ExperienceSearchEsGateway {
     public IndexResult index(String target, ExperienceSearchDocument document) throws IOException {
         String path = "/" + target + "/_doc/" + document.getArticleId()
                 + "?version=" + document.getBusinessVersion()
-                + "&version_type=external_gte&refresh=wait_for";
+                + "&version_type=external_gte";
         Request request = new Request("PUT", path);
         request.setJsonEntity(objectMapper.writeValueAsString(document));
         try {
@@ -119,6 +119,26 @@ public class ExperienceSearchEsGateway {
                 return IndexResult.STALE_VERSION_IGNORED;
             }
             throw conflict;
+        }
+    }
+
+    public void bulk(String target, List<ExperienceSearchDocument> docs) throws IOException {
+        if (docs.isEmpty()) return;
+        StringBuilder body = new StringBuilder();
+        for (ExperienceSearchDocument doc : docs) {
+            Map<String, Object> meta = new LinkedHashMap<>();
+            meta.put("_id", doc.getArticleId());
+            meta.put("version", doc.getBusinessVersion());
+            meta.put("version_type", "external_gte");
+            body.append(objectMapper.writeValueAsString(Collections.singletonMap("index", meta))).append('\n');
+            body.append(objectMapper.writeValueAsString(doc)).append('\n');
+        }
+        Request request = new Request("POST", "/" + target + "/_bulk");
+        request.setJsonEntity(body.toString());
+        Map<String, Object> response = getMap(request);
+        if (!Boolean.FALSE.equals(response.get("errors")) || !(response.get("items") instanceof List)
+                || ((List<?>) response.get("items")).size() != docs.size()) {
+            throw new IOException("面经批量索引未全部成功，保留当前读索引");
         }
     }
 

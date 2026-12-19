@@ -30,44 +30,6 @@
               th:replace="components/article/article-detail :: article_info(${vo.article}, ${vo.author}, ${vo.other}, ${vo.payUsers})"
             ></div>
 
-            <section class="mj-exp-detail-box" th:if="${vo.article.experience != null}">
-              <div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:center">
-                <h3>结构化面经</h3>
-                <a class="mj-exp-btn"
-                   th:if="${global.user != null and #strings.equals(#strings.toString(global.user.userId), #strings.toString(vo.article.author))}"
-                   th:href="@{/article/experience/edit(articleId=${vo.article.articleId})}">编辑面经</a>
-              </div>
-              <div class="mj-exp-detail-grid">
-                <div>公司：<strong th:text="${vo.article.experience.meta.companyName ?: '未填写'}">公司</strong>
-                  <span th:if="${vo.article.experience.meta.companyEnabled != null and !vo.article.experience.meta.companyEnabled}">（已停用）</span>
-                </div>
-                <div>岗位：<strong th:text="${vo.article.experience.meta.jobPositionName ?: '未填写'}">岗位</strong>
-                  <span th:if="${vo.article.experience.meta.jobPositionEnabled != null and !vo.article.experience.meta.jobPositionEnabled}">（已停用）</span>
-                </div>
-                <div>招聘类型：<span th:text="${vo.article.experience.meta.recruitTypeLabel ?: '未填写'}">校招</span></div>
-                <div>批次：<span th:text="${vo.article.experience.meta.batchYear ?: '未填写'}">2027</span>
-                  <span th:text="${vo.article.experience.meta.seasonLabel ?: ''}">秋招</span>
-                </div>
-                <div>整体结果：<span th:text="${vo.article.experience.meta.overallResultLabel ?: '未填写'}">通过</span></div>
-                <div>难度：<span th:if="${vo.article.experience.meta.difficulty != null}" th:text="${vo.article.experience.meta.difficulty + ' / 5'}">3 / 5</span><span th:unless="${vo.article.experience.meta.difficulty != null}">未填写</span></div>
-                <div>首次上线：<span th:if="${vo.article.experience.meta.firstPublishedAt != null}" th:text="${#dates.format(vo.article.experience.meta.firstPublishedAt, 'yyyy-MM-dd HH:mm')}">时间</span><span th:unless="${vo.article.experience.meta.firstPublishedAt != null}">尚未上线</span></div>
-              </div>
-              <div class="mj-exp-actions" th:if="${global.isLogin}" style="margin-top:12px">
-                <button type="button" class="mj-exp-btn" th:if="${vo.article.experience.meta.companyId != null}"
-                        th:attr="data-sub-type='company',data-sub-id=${vo.article.experience.meta.companyId}">订阅公司</button>
-                <button type="button" class="mj-exp-btn" th:if="${vo.article.experience.meta.jobPositionId != null}"
-                        th:attr="data-sub-type='job_position',data-sub-id=${vo.article.experience.meta.jobPositionId}">订阅岗位</button>
-                <a class="mj-exp-btn" href="/article/experience/subscriptions">我的订阅</a>
-              </div>
-              <ol class="mj-exp-detail-rounds" th:if="${vo.article.experience.rounds != null and !vo.article.experience.rounds.isEmpty()}">
-                <li th:each="round : ${vo.article.experience.rounds}">
-                  <span th:text="${round.roundLabel}">技术一面</span>
-                  <span th:if="${round.roundResultLabel != null}" th:text="${'：' + round.roundResultLabel}">：通过</span>
-                </li>
-              </ol>
-              <p class="mj-exp-help" th:if="${vo.article.experience.rounds == null or vo.article.experience.rounds.isEmpty()}">暂未填写面试轮次</p>
-            </section>
-
             <!--  评论  -->
             <div id="commentDiv">
               <div th:replace="views/article-detail/comment/index"></div>
@@ -667,12 +629,14 @@
           refresh();
           $("[data-sub-type]").on("click", function () {
             var el = $(this), type = el.data("sub-type"), id = Number(el.data("sub-id"));
+            if (el.prop("disabled")) return;
+            el.prop("disabled", true);
             var on = Boolean(subscribed[key(type, String(id))]);
             UI.post("/article/experience/api/subscriptions/" + (on ? "unsubscribe" : "subscribe"),
               { targetType: type, targetId: id }).done(function () {
                 toastr.success(on ? "已取消订阅" : "订阅成功，新面经首次上线时会通知你");
                 refresh();
-              });
+              }).always(function () { el.prop("disabled", false); });
           });
         });
       })(jQuery, window.ExperienceUI);

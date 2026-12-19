@@ -31,7 +31,6 @@ import mianjingbay.forum.service.experience.repository.mapper.ExperienceMetaMapp
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.CollectionUtils;
@@ -74,7 +73,6 @@ public class ArticleSettingServiceImpl implements ArticleSettingService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    @CacheEvict(key = "'sideBar_' + #req.articleId", cacheManager = "caffeineCacheManager", cacheNames = "article")
     public void updateArticle(ArticlePostReq req) {
         if (req != null && req.getArticleId() != null
                 && experienceMetaMapper.selectById(req.getArticleId()) != null) {

@@ -6,6 +6,7 @@ import mianjingbay.forum.api.model.vo.constants.StatusEnum;
 import mianjingbay.forum.core.permission.Permission;
 import mianjingbay.forum.core.permission.UserRole;
 import mianjingbay.forum.service.image.service.ImageService;
+import mianjingbay.forum.service.image.service.ImageValidator;
 import mianjingbay.forum.web.common.image.vo.ImageVo;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
@@ -16,7 +17,6 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.multipart.MultipartHttpServletRequest;
 
-import javax.imageio.ImageIO;
 import javax.servlet.http.HttpServletRequest;
 
 /**
@@ -66,7 +66,11 @@ public class ImageRestController {
             file = ((MultipartHttpServletRequest) request).getFile("image");
         }
         if (file != null) {
-            return ResVo.ok(QrCodeDeWrapper.decode(ImageIO.read(file.getInputStream())));
+            try (java.io.InputStream input = file.getInputStream()) {
+                return ResVo.ok(QrCodeDeWrapper.decode(ImageValidator.decode(input)));
+            } catch (java.io.IOException invalid) {
+                return ResVo.fail(StatusEnum.UPLOAD_PIC_FAILED);
+            }
         }
         return ResVo.ok("nill");
     }

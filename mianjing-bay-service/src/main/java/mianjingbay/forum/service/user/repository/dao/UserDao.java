@@ -12,6 +12,9 @@ import mianjingbay.forum.service.user.repository.entity.UserInfoDO;
 import mianjingbay.forum.service.user.repository.mapper.UserInfoMapper;
 import mianjingbay.forum.service.user.repository.mapper.UserMapper;
 import org.springframework.stereotype.Repository;
+import org.springframework.dao.DuplicateKeyException;
+import mianjingbay.forum.api.model.exception.ExceptionUtil;
+import mianjingbay.forum.api.model.vo.constants.StatusEnum;
 
 import javax.annotation.Resource;
 import java.util.Collection;
@@ -60,11 +63,22 @@ public class UserDao extends ServiceImpl<UserInfoMapper, UserInfoDO> {
         return baseMapper.selectList(query);
     }
 
+    public boolean upgradePassword(Long userId, String previous, String next) {
+        return userMapper.update(null, Wrappers.<UserDO>lambdaUpdate()
+                .eq(UserDO::getId, userId).eq(UserDO::getDeleted, 0)
+                .eq(UserDO::getPassword, previous).set(UserDO::getPassword, next)) == 1;
+    }
+
     public void saveUser(UserDO user) {
-        if (user.getId() == null) {
-            userMapper.insert(user);
-        } else {
-            userMapper.updateById(user);
+        try {
+            if (user.getId() == null) {
+                userMapper.insert(user);
+            } else {
+                userMapper.updateById(user);
+            }
+        } catch (DuplicateKeyException conflict) {
+            if (!conflict.getMostSpecificCause().getMessage().contains("uk_user_active_login")) throw conflict;
+            throw ExceptionUtil.of(StatusEnum.USER_LOGIN_NAME_REPEAT, user.getUserName());
         }
     }
 

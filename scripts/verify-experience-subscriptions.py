@@ -109,7 +109,7 @@ try:
         "--mianjing-bay.experience-notify.max-consumer-batch=20"])
     wait_port(appport, app, 100)
     wait("app start", lambda: "Started MianjingBayApplication" in (temp / "application.log").read_text(encoding="utf-8", errors="replace"), 50)
-    record("migration_56_and_subscription_tables", sql("SELECT COUNT(*) FROM DATABASECHANGELOG WHERE EXECTYPE='EXECUTED';") == "56"
+    record("migration_58_and_subscription_tables", sql("SELECT COUNT(*) FROM DATABASECHANGELOG WHERE EXECTYPE='EXECUTED';") == "58"
            and sql("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name IN "
                    "('experience_subscription','experience_publish_event','experience_notify_delivery');") == "3")
     users = [(821, "stage42-author", 0), (822, "stage42-reader-a", 0), (823, "stage42-reader-b", 0),
@@ -128,6 +128,7 @@ try:
     def unsubscribe(br, typ, tid=0): return post(br, "/article/experience/api/subscriptions/unsubscribe", {"targetType": typ, "targetId": tid or (cid if typ == "company" else jid)})
     require(okay(subscribe(a, "company")) and okay(subscribe(a, "company")), "A subscribe")
     require(okay(subscribe(b, "job_position")) and okay(subscribe(c, "company")) and okay(subscribe(author, "company")) and okay(subscribe(author, "job_position")), "subscribe setup")
+    require(okay(subscribe(a, "job_position")), "reader matches both targets")
     require(okay(unsubscribe(c, "company")), "C unsubscribe")
     record("subscription_unique_upsert_and_my_list", sql(f"SELECT COUNT(*) FROM experience_subscription WHERE user_id=822 AND target_type='company';") == "1"
            and any(int(x["targetId"]) == cid for x in payload(web(a, "/article/experience/api/subscriptions"))))
@@ -163,7 +164,10 @@ try:
            and int(status()["published"]) >= 1)
     # Reapproval is not a first publish and must not create another event.
     require(okay(post(admin, "/api/admin/experience/review", {"articleId": aid, "expectedVersion": 3, "action": "offline"}))
-            and okay(post(admin, "/api/admin/experience/review", {"articleId": aid, "expectedVersion": 4, "action": "approve"})), "reapprove")
+            , "offline")
+    hidden_notice = json.dumps(payload(web(a, "/notice/api/list?type=system&page=1&pageSize=20")), ensure_ascii=False)
+    record("offline_notification_hides_title", "订阅首次上线通知" not in hidden_notice and "已不可查看" in hidden_notice)
+    require(okay(post(admin, "/api/admin/experience/review", {"articleId": aid, "expectedVersion": 4, "action": "approve"})), "reapprove")
     time.sleep(.6)
     record("reapproval_does_not_create_second_publish_event", sql(f"SELECT COUNT(*) FROM experience_publish_event WHERE article_id={aid};") == "1"
            and deliveries(aid) == 2 and sql(f"SELECT COUNT(*) FROM notify_msg WHERE related_id={aid};") == "2")
@@ -197,6 +201,7 @@ try:
     wait("publisher dead after retries", lambda: event_state(fid) == "DEAD", 25)
     record("rabbit_down_article_commits_and_publish_event_retries_to_dead", sql(f"SELECT status FROM article WHERE id={fid};") == "1"
            and int(status().get("pending") or 0) >= 0 and status().get("rabbitReachable") is False)
+    require(okay(subscribe(d, "company")), "retry active subscription during outage")
     docker("start", container); wait("rabbit restarted", lambda: port_open(rabbitport) and status().get("rabbitReachable") is True, 60)
     retried = payload(web(admin, "/api/admin/experience/notify/retry", body={}))
     wait("outage article delivered after retry", lambda: event_state(fid) == "PUBLISHED" and deliveries(fid) == 4, 45)

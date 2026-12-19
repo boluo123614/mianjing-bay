@@ -54,15 +54,6 @@ public class SidebarServiceImpl implements SidebarService {
     @Autowired
     private SensitiveBypassService sensitiveBypassService;
 
-    /**
-     * 使用caffeine本地缓存，来处理侧边栏不怎么变动的消息
-     * <p>
-     * cacheNames -> 类似缓存前缀的概念
-     * key -> SpEL 表达式，可以从传参中获取，来构建缓存的key
-     * cacheManager -> 缓存管理器，如果全局只有一个时，可以省略
-     *
-     * @return
-     */
     @Override
     public List<SideBarDTO> queryHomeSidebarList() {
         List<SideBarDTO> list = new ArrayList<>();
@@ -138,7 +129,7 @@ public class SidebarServiceImpl implements SidebarService {
 
 
     /**
-     * 以用户 + 文章维度进行缓存设置
+     * 仅缓存公共 PDF 配置，作者推荐按当前文章实时查询
      *
      * @param author    文章作者id
      * @param articleId 文章id
@@ -158,7 +149,7 @@ public class SidebarServiceImpl implements SidebarService {
      *
      * @return
      */
-    @Cacheable(key = "'sideBar'", cacheManager = "caffeineCacheManager", cacheNames = "article")
+    @Cacheable(key = "'sideBar'", sync = true, cacheNames = "article")
     public SideBarDTO pdfSideBar() {
         List<ConfigDTO> pdfList = configService.getConfigList(ConfigTypeEnum.PDF);
         List<SideBarItemDTO> items = new ArrayList<>(pdfList.size());
@@ -214,7 +205,7 @@ public class SidebarServiceImpl implements SidebarService {
      * @return
      */
     @Override
-    @Cacheable(key = "'columnSidebar'", cacheManager = "caffeineCacheManager", cacheNames = "column")
+    @Cacheable(key = "'columnSidebar'", sync = true, cacheNames = "column")
     public List<SideBarDTO> queryColumnSidebarList() {
         SideBarDTO subscription = subscribeSideBar();
         return subscription == null ? Collections.emptyList() : Collections.singletonList(subscription);

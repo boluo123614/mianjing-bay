@@ -64,6 +64,19 @@ class CountServiceImplTest {
         ReflectionTestUtils.setField(service, "stringRedisTemplate", stringRedisTemplate);
     }
 
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(ints = {0, 20, 21, 40})
+    void handlesEmptyLastUserBatch(int count) {
+        if (count > 0) org.mockito.Mockito.doNothing().when(service).refreshUserStatisticInfo(any());
+        when(userDao.scanUserId(any(), org.mockito.ArgumentMatchers.eq(20))).thenAnswer(call -> {
+            long last = call.getArgument(0);
+            return java.util.stream.LongStream.rangeClosed(last + 1, Math.min(count, last + 20))
+                    .boxed().collect(java.util.stream.Collectors.toList());
+        });
+        service.autoRefreshAllUserStatisticInfo();
+        verify(service, org.mockito.Mockito.times(count)).refreshUserStatisticInfo(any());
+    }
+
     @Test
     void scanKeysShouldStripPaiPrefix() throws Exception {
         when(stringRedisTemplate.scan(any(ScanOptions.class))).thenReturn(cursor);
@@ -104,7 +117,7 @@ class CountServiceImplTest {
         assertThat(insert).isNotNull();
         assertThat(insert.value()).hasSize(1);
         assertThat(insert.value()[0])
-                .contains("ON DUPLICATE KEY UPDATE cnt = #{cnt}")
+                .contains("ON DUPLICATE KEY UPDATE cnt = GREATEST(cnt, #{cnt})")
                 .doesNotContain("cnt = cnt + #{cnt}");
     }
 }

@@ -34,8 +34,8 @@
 
 第 55 个 Liquibase migration 新增：
 
-- `experience_search_outbox`：文章 ID、业务版本、是否处理、尝试次数、下次重试时间、租约截止、最后错误、创建时间；`(article_id,business_version)` 唯一，历史事件保留用于重建和回切追平。
-- `experience_search_index_history`：索引名、状态（`BUILDING/ACTIVE/STANDBY/FAILED`）、文档数、已追平 Outbox 水位、错误和激活时间。
+- `experience_search_outbox`：文章 ID、业务版本、是否处理、尝试次数、下次重试时间、租约截止、最后错误、创建时间；`(article_id,business_version)` 唯一，公司和岗位改名时重新激活对应的当前版本，撤销旧领取，避免过时写入被标记完成。
+- `experience_search_index_history`：索引名、状态（`BUILDING/ACTIVE/STANDBY/FAILED`）、文档数、构建开始时观测到的 Outbox 最大 ID（仅作诊断）、错误和激活时间。
 
 领域写入服务在文章、元数据、轮次、版本更新所在事务内同时插入一条事件；失败回滚不会留下事件。普通草稿、通过、重新送审、下架、删除以及小程序发布都走同一路径。
 
@@ -50,17 +50,12 @@
 
 `POST /api/admin/experience/search/rebuild`：
 
-1. 记录起始 Outbox 最大 ID，创建新的独立版本索引和 `BUILDING` 记录，旧读别名继续服务。
-2. 扫描全部面经元数据：公开状态写完整文档，非公开状态写隐藏墓碑；逐篇按当前版本写入新索引。
-3. 回放起始水位之后的全部保留事件，包含重建期间的新写入、审核、下架和删除。
-4. 刷新新索引，取得旧活动索引后一次 `_aliases` 原子切换；旧索引保留并标记 `STANDBY`。
-5. 交换后重置起始水位之后的 Outbox 事件为未处理并追平：这些事件可能已由在线消费者写入旧索引，重新投递确保新索引得到最终状态。即使多实例同时在消费，重复写入也由版本保证安全。
+1. 在独立 MySQL 连接上通过 `GET_LOCK` 串行化消费、重建和回切。各实例必须连接同一 MySQL 主库，连接池还要有余量执行普通查询。
+2. 保留旧读别名，创建新索引和 `BUILDING` 记录。按文章 ID 每批读取 100 行，逐篇组装当前文档或隐藏墓碑，分批调用 `_bulk`。部分写入失败时不切换。
+3. 刷新目标并一次切换别名，保留旧索引。业务事务在构建期间仍可提交，由待处理事件更新新索引。退出时释放会话锁。
+4. 自增 ID 的分配顺序和事务提交顺序可能不同。定时任务继续处理所有到期未完成事件，达到重试上限的失败事件仍需人工重试。
 
-`POST /api/admin/experience/search/rollback` 携带 `targetIndex`：
-
-- 只接受本面经前缀且已成功构建的保留索引。
-- 从目标索引历史水位回放之后的保留事件，切换读别名，再把该水位之后事件重新投递并追平，避免回切到缺少新编辑/下架的旧状态。
-- 回切本身不删除当前更新索引，因此可以再次回切；失败构建的索引不可选。
+`POST /api/admin/experience/search/rollback` 携带 `targetIndex`，仅允许本面经前缀且已成功构建的保留索引。回切前同样分批重读业务数据并对账。大库回切耗时随数据量增加，应监控积压和锁连接状态。若锁连接因断网丢失，必须核对实际别名、历史记录和未处理事件。
 
 管理 API 和页面：
 
@@ -120,7 +115,7 @@ python -X utf8 scripts/verify-experience-search.py
 
 脚本自己创建临时 ES 配置、data、logs、随机 HTTP/transport 端口、MySQL、Redis 和应用端口；用本机 JDK 8 运行应用，用 ES 自带 JDK 22 运行 ES，不读取 `canal-es-lab` 数据。
 
-实际验收 24 项通过，覆盖：
+实际验收 25 项通过，包含公司改名后同版本再次索引和以下场景。
 
 - 独立 ES 7.17.29 + IK 加载、55 个 MySQL migration；
 - 真实关键词搜索、嵌套轮次过滤、无跨轮次误命中、高亮、聚合；

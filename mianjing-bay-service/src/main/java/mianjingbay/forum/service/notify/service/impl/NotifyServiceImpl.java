@@ -1,6 +1,5 @@
 package mianjingbay.forum.service.notify.service.impl;
 
-import com.beust.jcommander.internal.Sets;
 import mianjingbay.forum.api.model.context.ReqInfoContext;
 import mianjingbay.forum.api.model.enums.NotifyStatEnum;
 import mianjingbay.forum.api.model.enums.NotifyTypeEnum;
@@ -14,26 +13,22 @@ import mianjingbay.forum.service.notify.repository.entity.NotifyMsgDO;
 import mianjingbay.forum.service.notify.service.NotifyService;
 import mianjingbay.forum.service.user.repository.entity.UserFootDO;
 import mianjingbay.forum.service.user.service.UserRelationService;
-import com.google.common.cache.CacheBuilder;
-import com.google.common.cache.CacheLoader;
-import com.google.common.cache.LoadingCache;
-import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.messaging.simp.stomp.StompHeaderAccessor;
 import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
 
-import javax.annotation.PostConstruct;
 import javax.annotation.Resource;
 import java.util.*;
-import java.util.concurrent.TimeUnit;
+import java.util.concurrent.ConcurrentHashMap;
+import org.springframework.messaging.simp.stomp.StompCommand;
+import mianjingbay.forum.core.util.JsonUtil;
 import java.util.stream.Collectors;
 
 /**
  * @author YiHui
  * @date 2022/9/4
  */
-@Slf4j
 @Service
 public class NotifyServiceImpl implements NotifyService {
     @Resource
@@ -42,23 +37,8 @@ public class NotifyServiceImpl implements NotifyService {
     @Resource
     private UserRelationService userRelationService;
 
-    /**
-     * 记录用户与对应的jwt token之间的缓存关系；用于websocket的广播通知
-     */
-    private LoadingCache<Long, Set<String>> wsUserSessionCache;
-
-    @PostConstruct
-    public void init() {
-        wsUserSessionCache = CacheBuilder.newBuilder()
-                .maximumSize(500)
-                .expireAfterAccess(1, TimeUnit.HOURS)
-                .build(new CacheLoader<Long, Set<String>>() {
-                    @Override
-                    public Set<String> load(Long aLong) throws Exception {
-                        return new HashSet<>();
-                    }
-                });
-    }
+    // 同一次登录可打开多个标签页。按 WebSocket 连接移除，按登录会话去重发送。
+    private final Map<Long, Map<String, String>> connections = new ConcurrentHashMap<>();
 
     @Override
     public int queryUserNotifyMsgCount(Long userId) {
@@ -141,83 +121,40 @@ public class NotifyServiceImpl implements NotifyService {
 
     // -------------------------------------------- 下面是与用户的websocket长连接维护相关实现 -------------------------
 
-    /**
-     * x用户发送
-     * @param userId 用户id
-     * @param msg 通知内容
-     */
     @Override
     public void notifyToUser(Long userId, String msg) {
-        wsUserSessionCache.getUnchecked(userId).forEach(s -> {
-            WebSocketResponseUtil.sendMsgToUser(s, NOTIFY_TOPIC, msg);
-        });
+        Map<String, String> tabs = connections.get(userId);
+        if (tabs == null) return;
+        for (String session : new HashSet<>(tabs.values())) {
+            WebSocketResponseUtil.sendMsgToUser(session, NOTIFY_TOPIC, msg);
+        }
     }
 
-    /**
-     * 给用户发送消息通知（带类型）
-     * @param userId 用户id
-     * @param type 通知类型
-     * @param msg 通知内容
-     */
     @Override
     public void notifyToUser(Long userId, NotifyTypeEnum type, String msg) {
-        // 组装 JSON 格式的消息：{"type":"reply","message":"您的评价收到一个新的回复"}
-        String jsonMsg = String.format("{\"type\":\"%s\",\"message\":\"%s\"}",
-                type.name().toLowerCase(),
-                msg.replace("\"", "\\\""));
-        wsUserSessionCache.getUnchecked(userId).forEach(s -> {
-            WebSocketResponseUtil.sendMsgToUser(s, NOTIFY_TOPIC, jsonMsg);
-        });
+        Map<String, String> body = new LinkedHashMap<>();
+        body.put("type", type.name().toLowerCase(Locale.ROOT));
+        body.put("message", msg);
+        notifyToUser(userId, JsonUtil.toStr(body));
     }
 
-    /**
-     * 用户建立连接时，添加用户信息
-     *
-     * @param userId  用户id
-     * @param session jwt token
-     */
-    private void addUserToken(Long userId, String session) {
-        wsUserSessionCache.getUnchecked(userId).add(session);
-    }
-
-    /**
-     * 断开连接时，移除用户信息
-     *
-     * @param userId  用户id
-     * @param session jwt token
-     */
-    private void releaseUserToken(Long userId, String session) {
-        wsUserSessionCache.getUnchecked(userId).remove(session);
-    }
-
-    /**
-     * WebSocket通道管理
-     *
-     * @param accessor
-     */
     @Override
     public void notifyChannelMaintain(StompHeaderAccessor accessor) {
-        String destination = accessor.getDestination();
-        if (StringUtils.isBlank(destination) || accessor.getCommand() == null) {
-            return;
-        }
-
-
-        // 全局私信、通知长连接入口
+        if (!(accessor.getUser() instanceof ReqInfoContext.ReqInfo)) return;
         ReqInfoContext.ReqInfo user = (ReqInfoContext.ReqInfo) accessor.getUser();
-        if (user == null) {
-            log.info("websocket用户未登录! {}", accessor);
-            return;
-        }
-        switch (accessor.getCommand()) {
-            case SUBSCRIBE:
-                // 建立用户通信通道
-                addUserToken(user.getUserId(), user.getSession());
-                break;
-            case DISCONNECT:
-                // 中断链接，去掉用户的长连接会话
-                releaseUserToken(user.getUserId(), user.getSession());
-                break;
+        String connection = accessor.getSessionId();
+        if (user.getUserId() == null || StringUtils.isAnyBlank(connection, user.getSession())) return;
+        if (accessor.getCommand() == StompCommand.SUBSCRIBE) {
+            connections.compute(user.getUserId(), (id, tabs) -> {
+                if (tabs == null) tabs = new ConcurrentHashMap<>();
+                tabs.put(connection, user.getSession());
+                return tabs;
+            });
+        } else if (accessor.getCommand() == StompCommand.DISCONNECT) {
+            connections.computeIfPresent(user.getUserId(), (id, tabs) -> {
+                tabs.remove(connection);
+                return tabs.isEmpty() ? null : tabs;
+            });
         }
     }
 }

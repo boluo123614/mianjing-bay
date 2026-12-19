@@ -75,6 +75,49 @@
     </div>
   </div>
 
+  <section class="mj-exp-detail-box" th:if="${article.experience != null}">
+    <div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:center">
+      <h3>面试概况</h3>
+      <a class="mj-exp-btn"
+         th:if="${global.user != null and #strings.equals(#strings.toString(global.user.userId), #strings.toString(article.author))}"
+         th:href="@{/article/experience/edit(articleId=${article.articleId})}">编辑面经</a>
+    </div>
+    <div class="mj-exp-detail-grid">
+      <div>公司：<strong th:text="${article.experience.meta.companyName ?: '未填写'}">公司</strong>
+        <span th:if="${article.experience.meta.companyEnabled != null and !article.experience.meta.companyEnabled}">（已停用）</span>
+      </div>
+      <div>岗位：<strong th:text="${article.experience.meta.jobPositionName ?: '未填写'}">岗位</strong>
+        <span th:if="${article.experience.meta.jobPositionEnabled != null and !article.experience.meta.jobPositionEnabled}">（已停用）</span>
+      </div>
+      <div>招聘类型：<span th:text="${article.experience.meta.recruitTypeLabel ?: '未填写'}">校招</span></div>
+      <div>批次：<span th:text="${article.experience.meta.batchYear ?: '未填写'}">2027</span>
+        <span th:text="${article.experience.meta.seasonLabel ?: ''}">秋招</span>
+      </div>
+      <div>整体结果：<span th:text="${article.experience.meta.overallResultLabel ?: '未填写'}">通过</span></div>
+      <div>难度：<span th:if="${article.experience.meta.difficulty != null}" th:text="${article.experience.meta.difficulty + ' / 5'}">3 / 5</span><span th:unless="${article.experience.meta.difficulty != null}">未填写</span></div>
+      <div>首次上线：<span th:if="${article.experience.meta.firstPublishedAt != null}" th:text="${#dates.format(article.experience.meta.firstPublishedAt, 'yyyy-MM-dd HH:mm')}">时间</span><span th:unless="${article.experience.meta.firstPublishedAt != null}">尚未上线</span></div>
+    </div>
+    <div class="mj-exp-actions" th:if="${global.isLogin}" style="margin-top:12px">
+      <button type="button" class="mj-exp-btn" th:if="${article.experience.meta.companyId != null}"
+              th:attr="data-sub-type='company',data-sub-id=${article.experience.meta.companyId}">订阅公司</button>
+      <button type="button" class="mj-exp-btn" th:if="${article.experience.meta.jobPositionId != null}"
+              th:attr="data-sub-type='job_position',data-sub-id=${article.experience.meta.jobPositionId}">订阅岗位</button>
+      <a class="mj-exp-btn" href="/article/experience/subscriptions">我的订阅</a>
+    </div>
+    <ol class="mj-exp-detail-rounds" th:if="${article.experience.rounds != null and !article.experience.rounds.isEmpty()}">
+      <li th:each="round : ${article.experience.rounds}">
+        <span th:text="${round.roundLabel}">技术一面</span>
+        <span th:if="${round.roundResultLabel != null}" th:text="${'：' + round.roundResultLabel}">：通过</span>
+      </li>
+    </ol>
+    <p class="mj-exp-help" th:if="${article.experience.rounds == null or article.experience.rounds.isEmpty()}">暂未填写面试轮次</p>
+    <div class="bay-links">
+      <a th:if="${article.experience.meta.companyEnabled == true}" th:href="@{/article/experience(companyId=${article.experience.meta.companyId})}">同公司面经 →</a>
+      <a th:if="${article.experience.meta.jobPositionEnabled == true}" th:href="@{/article/experience(jobPositionId=${article.experience.meta.jobPositionId})}">同岗位面经 →</a>
+      <button type="button" th:unless="${global.isLogin}" class="bay-action" data-toggle="modal" data-target="#loginModal">登录后订阅</button>
+    </div>
+  </section>
+
   <div id="highlightRelocation" role="status" hidden>
     选中新版正文中的对应文字，然后点“定位到这里”。
     <button type="button" class="btn btn-link">取消</button>

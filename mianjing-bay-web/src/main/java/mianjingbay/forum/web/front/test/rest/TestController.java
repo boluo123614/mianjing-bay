@@ -76,6 +76,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 @DsAno(MasterSlaveDsEnum.SLAVE)
 @RestController
 @RequestMapping(path = "test")
+@org.springframework.context.annotation.Profile({"dev", "local"})
 public class TestController {
     private AtomicInteger cnt = new AtomicInteger(1);
 

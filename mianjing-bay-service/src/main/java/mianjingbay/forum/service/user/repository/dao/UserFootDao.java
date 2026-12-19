@@ -14,7 +14,6 @@ import mianjingbay.forum.service.user.repository.mapper.UserFootMapper;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
-import java.util.Optional;
 
 /**
  * @author YiHui
@@ -87,7 +86,9 @@ public class UserFootDao extends ServiceImpl<UserFootMapper, UserFootDO> {
     public ArticleFootCountDTO countArticleByUserId(Long author) {
         // 统计收藏、点赞数
         ArticleFootCountDTO count = baseMapper.countArticleByUserId(author);
-        Optional.ofNullable(count).ifPresent(s -> s.setReadCount(baseMapper.countArticleReadsByUserId(author)));
+        if (count == null) count = new ArticleFootCountDTO();
+        Integer reads = baseMapper.countArticleReadsByUserId(author);
+        count.setReadCount(reads == null ? 0 : reads);
         return count;
     }
 

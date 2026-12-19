@@ -34,12 +34,19 @@
         m.operate_user_id as operateUserId,
         u.user_name as operateUserName,
         u.photo as operateUserPhoto,
-        m.msg as msg,
+        case when d.id is null then m.msg
+             when a.id is null then '你订阅的面经已不可查看'
+             else concat('你订阅的公司或岗位发布了新面经：《',a.title,'》') end as msg,
+        a.id as relatedId,
         m.type as type,
         m.state as state,
         m.create_time as createTime
         from notify_msg as m
         left join user_info as u on m.operate_user_id = u.user_id
+        left join experience_notify_delivery d on d.notify_msg_id=m.id and d.user_id=m.notify_user_id
+        left join article a on a.id=d.article_id and a.status=1 and a.deleted=0 and a.read_type=0
+            and not exists (select 1 from column_article ca left join column_info ci on ca.column_id=ci.id
+                            where ca.article_id=a.id and (ci.id is null or ci.state=0))
         where
         m.notify_user_id = #{userId} and m.type = #{type}
         order by m.create_time desc
